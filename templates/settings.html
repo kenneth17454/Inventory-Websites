@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Actutek Inventory System{% endblock %}
+
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div class="content-card">
+    <h2><i class="fas fa-user-circle" style="margin-right: 10px; color: #4a90e2;"></i>User Profile</h2>
+    
+    {% if user %}
+        <!-- Display Mode -->
+        <div id="display-mode" style="max-width: 400px;">
+            <table class="table" style="margin-bottom: 20px;">
+                <tr>
+                    <td><strong>Username:</strong></td>
+                    <td>{{ user.username }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Full Name:</strong></td>
+                    <td>{{ user.full_name or 'Not set' }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Department Assigned:</strong></td>
+                    <td>{{ user.department or 'Not set' }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Company Position:</strong></td>
+                    <td>{{ user.position or 'Not set' }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Email:</strong></td>
+                    <td>{{ user.email or 'Not set' }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Role:</strong></td>
+                    <td>{{ user.role or 'Admin' }}</td>
+                </tr>
+            </table>
+            
+            <button type="button" onclick="toggleEditMode()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Edit Profile</button>
+        </div>
+
+        <!-- Edit Mode -->
+        <form id="edit-mode" method="POST" style="max-width: 400px; display: none;">
+            <input type="hidden" name="action" value="update_profile">
+            
+            <div style="margin-bottom: 15px;">
+                <label for="username" style="display: block; margin-bottom: 5px; color: #b8c7e0;"><strong>Username:</strong></label>
+                <input type="text" id="username" name="username" value="{{ user.username }}" 
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #1a2b4b; color: white;">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label for="full_name" style="display: block; margin-bottom: 5px; color: #b8c7e0;"><strong>Full Name:</strong></label>
+                <input type="text" id="full_name" name="full_name" value="{{ user.full_name or '' }}" 
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #1a2b4b; color: white;">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label for="department" style="display: block; margin-bottom: 5px; color: #b8c7e0;"><strong>Department Assigned:</strong></label>
+                <input type="text" id="department" name="department" value="{{ user.department or '' }}" 
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #1a2b4b; color: white;">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label for="position" style="display: block; margin-bottom: 5px; color: #b8c7e0;"><strong>Company Position:</strong></label>
+                <input type="text" id="position" name="position" value="{{ user.position or '' }}" 
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #1a2b4b; color: white;">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label for="email" style="display: block; margin-bottom: 5px; color: #b8c7e0;"><strong>Email:</strong></label>
+                <input type="email" id="email" name="email" value="{{ user.email or '' }}" 
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #1a2b4b; color: white;">
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0;"><strong>Role:</strong></label>
+                <input type="text" value="{{ user.role or 'Admin' }}" disabled 
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #0d1b2a; color: #888;">
+                <small style="color: #666;">Role is fixed (Admin)</small>
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                <button type="submit" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Save</button>
+                <button type="button" onclick="toggleEditMode()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Cancel</button>
+            </div>
+        </form>
+    {% else %}
+        <p style="color: #666;">Unable to load user information.</p>
+    {% endif %}
+</div>
+
+<div class="content-card">
+    <h2><i class="fas fa-key" style="margin-right: 10px; color: #4a90e2;"></i>Change Password</h2>
+    
+    <form method="POST" style="max-width: 400px;">
+        <input type="hidden" name="action" value="change_password">
+        
+        <div style="margin-bottom: 15px;">
+            <label for="current_password" style="display: block; margin-bottom: 5px; color: #b8c7e0;">Current Password *</label>
+            <input type="password" id="current_password" name="current_password" required 
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #1a2b4b; color: white;">
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label for="new_password" style="display: block; margin-bottom: 5px; color: #b8c7e0;">New Password *</label>
+            <input type="password" id="new_password" name="new_password" required 
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #1a2b4b; color: white;">
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="confirm_password" style="display: block; margin-bottom: 5px; color: #b8c7e0;">Confirm New Password *</label>
+            <input type="password" id="confirm_password" name="confirm_password" required 
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: #1a2b4b; color: white;">
+        </div>
+        
+        <button type="submit" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Change Password</button>
+    </form>
+</div>
+
+<div class="content-card">
+    <h2><i class="fas fa-info-circle" style="margin-right: 10px; color: #4a90e2;"></i>System Information</h2>
+    <table class="table" style="max-width: 500px;">
+        <tr>
+            <td><strong>System Name:</strong></td>
+            <td>Actutek Inventory System</td>
+        </tr>
+        <tr>
+            <td><strong>Version:</strong></td>
+            <td>1.0</td>
+        </tr>
+        <tr>
+            <td><strong>Database:</strong></td>
+            <td>MySQL</td>
+        </tr>
+    </table>
+</div>
+
+<script>
+function toggleEditMode() {
+    var displayMode = document.getElementById('display-mode');
+    var editMode = document.getElementById('edit-mode');
+    
+    if (displayMode.style.display === 'none') {
+        displayMode.style.display = 'block';
+        editMode.style.display = 'none';
+    } else {
+        displayMode.style.display = 'none';
+        editMode.style.display = 'block';
+    }
+}
+</script>
+{% endblock %}

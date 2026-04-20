@@ -1,0 +1,517 @@
+{% extends 'base.html' %}
+
+{% block title %}Reports - Actutek Inventory System{% endblock %}
+
+{% block page_title %}Reports Overview{% endblock %}
+
+{% block content %}
+
+<!-- Late Returns Report Section -->
+<div class="content-card" style="margin-bottom: 30px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h3 style="color: white; margin: 0;">
+            <i class="fas fa-history" style="margin-right: 10px; color: #4a90e2;"></i>
+            {% if user_filter %}
+            Late Return History for User: <span style="color: #60a5fa;">{{ user_filter }}</span>
+            <a href="{{ url_for('notifications') }}" style="font-size: 0.8rem; margin-left: 10px; color: #9ca3af; text-decoration: none;">
+                <i class="fas fa-times-circle"></i> Clear Filter
+            </a>
+            {% else %}
+            Late Return History
+            {% endif %}
+        </h3>
+        {% if late_returns %}
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <label for="sort-late-returns" style="color: #b8c7e0; font-weight: 500;">Sort by:</label>
+                <select id="sort-late-returns" onchange="sortLateReturns(this.value)" style="padding: 8px 15px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: #1a2b4b; color: white; font-size: 0.9rem; min-width: 180px;">
+                    <option value="">-- Select --</option>
+                    <option value="1">User ID</option>
+                    <option value="2">Department</option>
+                    <option value="3">Item</option>
+                    <option value="5">Days Overdue</option>
+                </select>
+            </div>
+            <button type="button" id="editBtnLateReturns" onclick="toggleLateReturnEditMode()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Edit</button>
+        </div>
+        {% endif %}
+    </div>
+    {% if late_returns %}
+    <table class="table" id="lateReturnsTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>User ID</th>
+                <th>User Name</th>
+                <th>Department</th>
+                <th>Item</th>
+                <th>Expected Return</th>
+                <th>Days Overdue</th>
+                <th class="actions-col" style="display: none;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for record in late_returns %}
+            <tr>
+                <td>{{ record.id }}</td>
+                <td>{{ record.user_id }}</td>
+                <td>{{ record.user_name or 'Not specified' }}</td>
+                <td>{{ record.department }}</td>
+                <td>{{ record.item_name }}</td>
+                <td>{{ record.expected_return_date }}</td>
+                <td style="color: #9ca3af; font-weight: bold;">{{ record.days_overdue }}</td>
+                <td class="actions-col" style="display: none;">
+                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; border-radius: 6px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5); color: white; display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; cursor: pointer;"
+                        onclick="showDeleteModal('record', {{ record.id }}, '{{ record.user_name|default(record.user_id) }}', '{{ record.item_name }}')">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="text-align: center; padding: 40px; background: rgba(16, 185, 129, 0.1); border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.3);">
+        <i class="fas fa-check-circle" style="font-size: 3rem; color: #10b981; margin-bottom: 15px;"></i>
+        <h3 style="color: #10b981; margin-bottom: 10px;">All Good!</h3>
+        <p style="color: #b8c7e0;">No late returns recorded.</p>
+    </div>
+    {% endif %}
+</div>
+
+{% if overdue_requests %}
+<!-- Overdue Requests Section -->
+<div class="content-card" style="margin-top: 30px; background: linear-gradient(135deg, rgba(75, 85, 99, 0.15) 0%, rgba(107, 114, 128, 0.15) 100%); border: 1px solid rgba(107, 114, 128, 0.3);">
+    <form method="POST" action="{{ url_for('send_reminders') }}" style="margin: 0;" id="reminderForm">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h3 style="color: white; margin: 0;"><i class="fas fa-exclamation-triangle" style="margin-right: 10px; color: #4a90e2;"></i>Overdue Requests</h3>
+                <small style="color: #94a3b8; display: flex; align-items: center; gap: 8px; margin-top: 5px;">
+                    <span style="color: #22c55e;"><i class="fas fa-robot"></i> Automated reminders enabled</span>
+                    <span style="color: #64748b;">|</span>
+                    <span>Daily check at 09:00</span>
+                </small>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" id="actionBtn" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;"
+                    onclick="return handleActionButton(event);">
+                    <i class="fas fa-envelope"></i> Send Reminders
+                </button>
+            </div>
+        </div>
+        <table class="table" id="overdueTable">
+        <thead>
+            <tr>
+                <th style="width: 40px; display: none;" class="checkbox-col"><input type="checkbox" id="selectAllHeader" onchange="toggleAllOverdue()"></th>
+                <th>User ID</th>
+                <th>User Name</th>
+                <th>Department</th>
+                <th>Item</th>
+                <th>Expected Return</th>
+                <th>Days Overdue</th>
+                <th>Email</th>
+                <th>Reminded</th>
+                <th>Last Reminder</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for request in overdue_requests %}
+            <tr>
+                <td style="display: none;" class="checkbox-col"><input type="checkbox" name="selected_requests" value="{{ request.id }}" class="overdue-checkbox" onchange="updateSelectedCount()"></td>
+                <td>{{ request.user_id }}</td>
+                <td>{{ request.user_name or 'Not specified' }}</td>
+                <td>{{ request.receiving_dept or request.originating_dept }}</td>
+                <td>{{ request.item_name }}</td>
+                <td>{{ request.expected_return_date }}</td>
+                <td style="color: #9ca3af; font-weight: bold;">{{ request.days_overdue }}</td>
+                <td>{% if request.email_address %}{{ request.email_address }}{% else %}<span style="color: #ef4444;">No email</span>{% endif %}</td>
+                <td>{% if request.reminder_sent and request.reminder_sent > 0 %}<span style="color: #22c55e;"><i class="fas fa-check"></i> {{ request.reminder_sent }}</span>{% else %}<span style="color: #6b7280;">No</span>{% endif %}</td>
+                <td>{% if request.last_reminder_date %}{{ request.last_reminder_date.strftime('%Y-%m-%d') if request.last_reminder_date else 'N/A' }}{% else %}<span style="color: #6b7280;">-</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        </table>
+    </form>
+</div>
+{% endif %}
+
+<script>
+// Toggle edit mode for Late Return History
+function toggleLateReturnEditMode() {
+    const btn = document.getElementById('editBtnLateReturns');
+    if (!btn) return; // Button doesn't exist if no late returns
+    
+    const actionCols = document.querySelectorAll('#lateReturnsTable .actions-col');
+    const isEditMode = btn.textContent === 'Edit';
+    
+    actionCols.forEach(col => {
+        col.style.display = isEditMode ? 'table-cell' : 'none';
+    });
+    
+    if (isEditMode) {
+        // Entering edit mode - change to sky blue "Back" button
+        btn.textContent = 'Back';
+        btn.style.background = 'linear-gradient(135deg, #4a90e2 0%, #357abd 100%)';
+        btn.style.border = '1px solid rgba(74, 144, 226, 0.5)';
+    } else {
+        // Exiting edit mode - reset to gray "Edit" button
+        btn.textContent = 'Edit';
+        btn.style.background = 'rgba(255,255,255,0.1)';
+        btn.style.border = '1px solid rgba(255,255,255,0.2)';
+    }
+}
+
+// Auto-activate edit mode on page load if edit_mode parameter is present
+document.addEventListener('DOMContentLoaded', function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('edit_mode') === 'true') {
+        toggleLateReturnEditMode();
+    }
+});
+
+// Sort Late Returns table
+function sortLateReturns(columnIndex) {
+    const table = document.getElementById('lateReturnsTable');
+    if (!table) return;
+    
+    const tbody = table.querySelector('tbody');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    
+    rows.sort((a, b) => {
+        let aVal = a.cells[columnIndex].textContent.trim();
+        let bVal = b.cells[columnIndex].textContent.trim();
+        
+        // Try numeric sort first
+        const aNum = parseFloat(aVal);
+        const bNum = parseFloat(bVal);
+        
+        if (!isNaN(aNum) && !isNaN(bNum)) {
+            return bNum - aNum; // Descending for numbers
+        }
+        
+        // String sort
+        return aVal.localeCompare(bVal);
+    });
+    
+    rows.forEach(row => tbody.appendChild(row));
+}
+// Toggle all overdue checkboxes
+function toggleAllOverdue() {
+    const selectAllHeader = document.getElementById('selectAllHeader');
+    const checkboxes = document.querySelectorAll('.overdue-checkbox');
+    
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = selectAllHeader.checked;
+    });
+    
+    updateSelectedCount();
+}
+
+// Update selected count display
+function updateSelectedCount() {
+    const checkboxes = document.querySelectorAll('.overdue-checkbox:checked');
+    const count = checkboxes.length;
+    
+    // Update button text if in selection mode
+    if (reminderModeActive) {
+        const actionBtnText = document.getElementById('actionBtnText');
+        if (actionBtnText) {
+            actionBtnText.textContent = 'Confirm Send (' + count + ' selected)';
+        }
+    }
+    
+    // Update select all checkbox state
+    const allCheckboxes = document.querySelectorAll('.overdue-checkbox');
+    const selectAllHeader = document.getElementById('selectAllHeader');
+    
+    if (selectAllHeader && count === allCheckboxes.length && count > 0) {
+        selectAllHeader.checked = true;
+    } else if (selectAllHeader) {
+        selectAllHeader.checked = false;
+    }
+}
+
+// Handle the transforming action button
+let reminderModeActive = false;
+
+function handleActionButton(event) {
+    const actionBtn = document.getElementById('actionBtn');
+    const checkboxCols = document.querySelectorAll('.checkbox-col');
+    const selectAllHeader = document.getElementById('selectAllHeader');
+    const checkboxes = document.querySelectorAll('.overdue-checkbox:checked');
+    
+    if (!reminderModeActive) {
+        // Enter selection mode - show checkboxes
+        reminderModeActive = true;
+        
+        // Show checkboxes
+        checkboxCols.forEach(col => col.style.display = 'table-cell');
+        
+        // Reset checkboxes
+        const allCheckboxes = document.querySelectorAll('.overdue-checkbox');
+        allCheckboxes.forEach(cb => cb.checked = false);
+        if (selectAllHeader) selectAllHeader.checked = false;
+        
+        // Change button to sky blue color
+        actionBtn.style.background = 'linear-gradient(135deg, #4a90e2 0%, #357abd 100%)';
+        actionBtn.style.border = '1px solid rgba(74, 144, 226, 0.5)';
+        
+        // Prevent any form submission
+        return false;
+    } else {
+        // Already in selection mode - validate and show modal
+        if (checkboxes.length === 0) {
+            showWarningModal();
+            return false;
+        }
+        // Show custom confirmation modal
+        showReminderModal(checkboxes.length);
+        return false;
+    }
+}
+
+function resetReminderMode() {
+    const actionBtn = document.getElementById('actionBtn');
+    const checkboxCols = document.querySelectorAll('.checkbox-col');
+    const selectAllHeader = document.getElementById('selectAllHeader');
+    
+    // Reset state
+    reminderModeActive = false;
+    
+    // Hide checkboxes
+    checkboxCols.forEach(col => col.style.display = 'none');
+    
+    // Reset checkboxes
+    const checkboxes = document.querySelectorAll('.overdue-checkbox');
+    checkboxes.forEach(cb => cb.checked = false);
+    if (selectAllHeader) selectAllHeader.checked = false;
+    
+    // Reset button to gray color
+    actionBtn.style.background = 'rgba(255,255,255,0.1)';
+    actionBtn.style.border = '1px solid rgba(255,255,255,0.2)';
+}
+
+// Validate that at least one item is selected before sending reminders
+function validateReminderSelection() {
+    const checkboxes = document.querySelectorAll('.overdue-checkbox:checked');
+    if (checkboxes.length === 0) {
+        alert('Please select at least one overdue request to send reminders.');
+        return false;
+    }
+    return confirm('Send email reminders to ' + checkboxes.length + ' selected user(s)?');
+}
+
+// Reminder Confirmation Modal
+let pendingSubmission = false;
+
+function showReminderModal(selectedCount) {
+    document.getElementById('reminderSelectedCount').textContent = selectedCount;
+    document.getElementById('reminderModal').style.display = 'block';
+}
+
+function closeReminderModal() {
+    document.getElementById('reminderModal').style.display = 'none';
+    pendingSubmission = false;
+    // Exit selection mode when canceling from modal
+    resetReminderMode();
+}
+
+function showWarningModal() {
+    document.getElementById('warningModal').style.display = 'block';
+}
+
+function closeWarningModal() {
+    document.getElementById('warningModal').style.display = 'none';
+}
+
+function confirmSendReminders() {
+    pendingSubmission = true;
+    document.getElementById('reminderForm').submit();
+    closeReminderModal();
+}
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        const warningModal = document.getElementById('warningModal');
+        const reminderModal = document.getElementById('reminderModal');
+        const deleteModal = document.getElementById('deleteModal');
+        if (warningModal && warningModal.style.display === 'block') {
+            closeWarningModal();
+        }
+        if (reminderModal && reminderModal.style.display === 'block') {
+            closeReminderModal();
+        }
+        if (deleteModal && deleteModal.style.display === 'block') {
+            closeDeleteModal();
+        }
+    }
+});
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateSelectedCount();
+});
+
+// Delete Confirmation Modal
+let deleteType = null;
+let deleteId = null;
+let deleteCount = null;
+
+function showDeleteModal(type, id, userName, itemName, count) {
+    deleteType = type; // 'record' or 'user'
+    deleteId = id;
+    deleteCount = count || 1;
+    
+    const modal = document.getElementById('deleteModal');
+    const title = document.getElementById('deleteModalTitle');
+    const message = document.getElementById('deleteModalMessage');
+    const itemBox = document.getElementById('deleteItemBox');
+    
+    if (type === 'user') {
+        title.textContent = 'Delete All Late Returns';
+        message.textContent = `Are you sure you want to delete all ${deleteCount} late return records for this user?`;
+        itemBox.innerHTML = `<i class="fas fa-user"></i> User: ${userName}`;
+    } else {
+        title.textContent = 'Delete Record';
+        message.textContent = 'Are you sure you want to delete this late return record?';
+        itemBox.innerHTML = `<i class="fas fa-user"></i> ${userName} <br><i class="fas fa-box"></i> ${itemName}`;
+    }
+    
+    modal.style.display = 'block';
+}
+
+function closeDeleteModal() {
+    document.getElementById('deleteModal').style.display = 'none';
+    deleteType = null;
+    deleteId = null;
+    deleteCount = null;
+}
+
+function confirmDelete() {
+    if (deleteType && deleteId) {
+        let url;
+        if (deleteType === 'user') {
+            url = `/delete_user_late_returns/${deleteId}`;
+        } else {
+            url = `/delete_request/${deleteId}?next=notifications&edit_mode=true`;
+        }
+        window.location.href = url;
+    }
+}
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        const deleteModal = document.getElementById('deleteModal');
+        if (deleteModal && deleteModal.style.display === 'block') {
+            closeDeleteModal();
+        }
+    }
+});
+</script>
+
+<!-- Warning Modal (No Selection) -->
+<div id="warningModal" style="display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(4px);">
+    <div style="background: linear-gradient(135deg, #1a2b4b 0%, #243658 100%); margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); border: 1px solid rgba(74, 144, 226, 0.3); animation: modalSlideIn 0.3s ease;">
+        <!-- Header -->
+        <div style="background: linear-gradient(135deg, rgba(74, 144, 226, 0.2) 0%, rgba(74, 144, 226, 0.1) 100%); padding: 20px; border-radius: 12px 12px 0 0; border-bottom: 1px solid rgba(74, 144, 226, 0.3);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-exclamation-circle" style="color: #4a90e2; font-size: 1.5rem;"></i>
+                <h3 style="color: white; margin: 0; font-size: 1.2rem;">No Items Selected</h3>
+            </div>
+        </div>
+        
+        <!-- Body -->
+        <div style="padding: 25px;">
+            <p style="color: #b8c7e0; margin: 0; font-size: 1rem; line-height: 1.5;">
+                Please select at least one overdue request before sending reminders.
+            </p>
+        </div>
+        
+        <!-- Footer -->
+        <div style="padding: 20px 25px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: center;">
+            <button type="button" onclick="closeWarningModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <i class="fas fa-check"></i> Got it
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Reminder Confirmation Modal -->
+<div id="reminderModal" style="display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(4px);">
+    <div style="background: linear-gradient(135deg, #1a2b4b 0%, #243658 100%); margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); animation: modalSlideIn 0.3s ease;">
+        <!-- Header -->
+        <div style="background: linear-gradient(135deg, rgba(74, 144, 226, 0.2) 0%, rgba(74, 144, 226, 0.1) 100%); padding: 20px; border-radius: 12px 12px 0 0; border-bottom: 1px solid rgba(74, 144, 226, 0.3);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-paper-plane" style="color: #4a90e2; font-size: 1.5rem;"></i>
+                <h3 style="color: white; margin: 0; font-size: 1.2rem;">Send Email Reminders</h3>
+            </div>
+        </div>
+        
+        <!-- Body -->
+        <div style="padding: 25px;">
+            <p style="color: #b8c7e0; margin: 0 0 15px 0; font-size: 1rem; line-height: 1.5;">
+                Are you sure you want to send email reminders to <strong style="color: #4a90e2;"><span id="reminderSelectedCount">0</span></strong> selected user(s)?
+            </p>
+            <div style="background: rgba(74, 144, 226, 0.1); border: 1px solid rgba(74, 144, 226, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 5px;">
+                <p style="color: #b8c7e0; margin: 0; font-size: 0.9rem;">
+                    <i class="fas fa-envelope" style="margin-right: 8px; color: #4a90e2;"></i>
+                    Email reminders will be sent to all selected users about their overdue items.
+                </p>
+            </div>
+            <p style="color: #94a3b8; margin: 15px 0 0 0; font-size: 0.85rem;">
+                <i class="fas fa-info-circle" style="margin-right: 5px;"></i>
+                This will mark reminders as sent in the system.
+            </p>
+        </div>
+        
+        <!-- Footer -->
+        <div style="padding: 20px 25px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" onclick="closeReminderModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <i class="fas fa-times"></i> Cancel
+            </button>
+            <button type="button" onclick="confirmSendReminders()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <i class="fas fa-paper-plane"></i> Send Reminders
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" style="display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(4px);">
+    <div style="background: linear-gradient(135deg, #1a2b4b 0%, #243658 100%); margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); animation: modalSlideIn 0.3s ease;">
+        <!-- Header -->
+        <div style="background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(239, 68, 68, 0.1) 100%); padding: 20px; border-radius: 12px 12px 0 0; border-bottom: 1px solid rgba(239, 68, 68, 0.3);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-exclamation-triangle" style="color: #ef4444; font-size: 1.5rem;"></i>
+                <h3 id="deleteModalTitle" style="color: white; margin: 0; font-size: 1.2rem;">Confirm Delete</h3>
+            </div>
+        </div>
+        
+        <!-- Body -->
+        <div style="padding: 25px;">
+            <p id="deleteModalMessage" style="color: #b8c7e0; margin: 0 0 15px 0; font-size: 1rem; line-height: 1.5;">
+                Are you sure you want to delete this?
+            </p>
+            <div id="deleteItemBox" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 5px; color: white; font-weight: 600; font-size: 0.95rem;">
+            </div>
+            <p style="color: #94a3b8; margin: 15px 0 0 0; font-size: 0.85rem;">
+                <i class="fas fa-info-circle" style="margin-right: 5px;"></i>
+                This action cannot be undone.
+            </p>
+        </div>
+        
+        <!-- Footer -->
+        <div style="padding: 20px 25px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" onclick="closeDeleteModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <i class="fas fa-times"></i> Cancel
+            </button>
+            <button type="button" onclick="confirmDelete()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(239, 68, 68, 0.8); border: 1px solid rgba(239, 68, 68, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <i class="fas fa-trash"></i> Delete
+            </button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

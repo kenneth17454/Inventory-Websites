@@ -1,0 +1,729 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory - Actutek Inventory System{% endblock %}
+
+{% block page_title %}Inventory Management{% endblock %}
+
+{% block content %}
+<!-- Filter Section -->
+<div class="content-card" style="margin-bottom: 20px; padding: 15px;">
+    <form method="GET" action="{{ url_for('inventory') }}" style="display: flex; gap: 15px; align-items: end; flex-wrap: wrap;">
+        <div>
+            <label for="filter_field" style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Filter By</label>
+            <select id="filter_field" name="filter_field" onchange="this.form.submit()"
+                style="padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;">
+                <option value="">-- Select Field --</option>
+                <option value="item_name" {% if request.args.get('filter_field') == 'item_name' %}selected{% endif %}>Item Name</option>
+                <option value="item_type" {% if request.args.get('filter_field') == 'item_type' %}selected{% endif %}>Type</option>
+                <option value="location" {% if request.args.get('filter_field') == 'location' %}selected{% endif %}>Location</option>
+                <option value="allocation" {% if request.args.get('filter_field') == 'allocation' %}selected{% endif %}>Allocation</option>
+                <option value="remarks" {% if request.args.get('filter_field') == 'remarks' %}selected{% endif %}>Status</option>
+            </select>
+        </div>
+        
+        <div id="filter_value_container" style="flex: 1; min-width: 200px;">
+            <label for="filter_value" style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Search</label>
+            <input type="text" id="filter_value" name="filter_value" value="{{ request.args.get('filter_value', '') }}" 
+                onchange="this.form.submit()"
+                onkeypress="if(event.key === 'Enter') { this.form.submit(); }"
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                placeholder="Type to search across all fields...">
+        </div>
+    </form>
+</div>
+
+<!-- All Items Container -->
+<div class="content-card" style="margin-bottom: 30px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; margin-bottom: 20px;">
+        <h2 style="color: #ffffff; margin: 0;">
+            <i class="fas fa-boxes" style="margin-right: 10px; color: #4a90e2;"></i>Inventory Items
+        </h2>
+        <div style="display: flex; gap: 10px;">
+            <button type="button" onclick="openAddItemModal()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;"><i class="fas fa-plus"></i> Add New Item</button>
+            <button type="button" id="editToggleBtn" onclick="toggleEditMode()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Edit</button>
+        </div>
+    </div>
+    
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Item Name</th>
+                <th>Type</th>
+                <th>Quantity</th>
+                <th>Location</th>
+                <th>Serial Number</th>
+                <th>Asset Number</th>
+                <th>Allocation</th>
+                <th>Status</th>
+                <th class="actions-col" style="display: none;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td>{{ item.id }}</td>
+                <td>{{ item.item_name }}</td>
+                <td>{{ item.item_type or 'N/A' }}</td>
+                <td>{{ item.quantity or 1 }}</td>
+                <td>{{ item.location or 'N/A' }}</td>
+                <td>{{ item.serial_number or 'N/A' }}</td>
+                <td>{{ item.asset_number or 'N/A' }}</td>
+                <td>{{ item.allocation or 'N/A' }}</td>
+                <td>
+                    {% if item.remarks == 'Active' %}
+                        <span style="color: #059669; font-weight: 500;">● Active</span>
+                    {% elif item.remarks == 'Idle' %}
+                        <span style="color: #6b7280; font-weight: 500;">● Idle</span>
+                    {% elif item.remarks == 'Defective' %}
+                        <span style="color: #dc2626; font-weight: 500;">● Defective</span>
+                    {% else %}
+                        {{ item.remarks or 'N/A' }}
+                    {% endif %}
+                </td>
+                <td class="actions-col" style="display: none;">
+                    <div style="display: flex; gap: 8px;">
+                        <button type="button" onclick="openEditItemModal('{{ item.id }}', '{{ item.item_name|replace("'", "\\'") }}', '{{ item.item_type|default('')|replace("'", "\\'") }}', '{{ item.allocation|default('') }}', '{{ item.location|default('')|replace("'", "\\'") }}', '{{ item.quantity|default(1) }}', '{{ item.serial_number|default('')|replace("'", "\\'") }}', '{{ item.asset_number|default('')|replace("'", "\\'") }}', '{{ item.remarks|default('Idle') }}')" class="btn" style="padding: 6px 12px; font-size: 0.85rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; cursor: pointer;">Edit</button>
+                        <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; border-radius: 6px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5); color: white; display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; cursor: pointer;"
+                            onclick="showDeleteModal({{ item.id }}, '{{ item.item_name|replace("'", "\\'") }}')">
+                            Delete
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+            
+            {% if not items %}
+            <tr>
+                <td colspan="10" style="text-align: center; padding: 40px; color: #666;">
+                    No items found.
+                </td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Add New Item Modal -->
+<div id="addItemModal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(5px);" onclick="closeAddItemModalOnBackground(event)">
+    <div style="background: linear-gradient(135deg, #0d1b2a 0%, #1a2b4b 100%); margin: 5% auto; padding: 0; border: 2px solid rgba(74, 144, 226, 0.5); border-radius: 15px; width: 90%; max-width: 600px; max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.5); position: relative;" onclick="event.stopPropagation();">
+        <!-- Modal Header -->
+        <div style="background: rgba(74, 144, 226, 0.2); padding: 20px; border-bottom: 2px solid rgba(74, 144, 226, 0.5); border-radius: 13px 13px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: #60a5fa; margin: 0; font-size: 1.3rem; font-weight: 600;">
+                <i class="fas fa-plus-circle" style="margin-right: 10px;"></i>Add New Item
+            </h3>
+            <button type="button" onclick="closeAddItemModal()" style="background: none; border: none; color: #94a3b8; font-size: 1.5rem; cursor: pointer; padding: 0; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.3s ease;" onmouseover="this.style.color='#ef4444';this.style.background='rgba(239,68,68,0.1)'" onmouseout="this.style.color='#94a3b8';this.style.background='none'">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <!-- Modal Body -->
+        <div style="padding: 25px;">
+            <form id="addItemForm" method="POST" action="{{ url_for('add_item') }}">
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Item Name *</label>
+                    <input type="text" name="item_name" id="modal_item_name" required tabindex="1"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Enter item name..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modal_item_type').focus();}">
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Item Type</label>
+                    <input type="text" name="item_type" id="modal_item_type" tabindex="2" list="itemTypeList" onchange="updateAllocationFromType()"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Type or select item type..."
+                        onmousedown="handleItemTypeClick('modal_item_type')"
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modal_allocation').focus();}">
+                    <datalist id="itemTypeList">
+                        {% for type in item_types %}
+                        <option value="{{ type }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Allocation</label>
+                    <select name="allocation" id="modal_allocation" tabindex="3"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; cursor: pointer; transition: all 0.3s ease;"
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modal_location').focus();}">
+                        <option value="">-- Select Allocation --</option>
+                        <option value="hardware">Hardware</option>
+                        <option value="software">Software</option>
+                    </select>
+                    <small style="color: #64748b; font-size: 0.8rem; margin-top: 5px; display: block;">Auto-populated based on Item Type selection</small>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Location</label>
+                    <input type="text" name="location" id="modal_location" tabindex="4" list="locationList"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Type or select location..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modal_quantity').focus();}">
+                    <datalist id="locationList">
+                        {% for location in locations %}
+                        <option value="{{ location }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Quantity *</label>
+                    <input type="number" name="quantity" id="modal_quantity" required tabindex="5" min="1" value="1"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Enter quantity..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modal_serial_number').focus();}">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Serial Number</label>
+                    <input type="text" name="serial_number" id="modal_serial_number" tabindex="6"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Enter serial number..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modal_asset_number').focus();}">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Asset Number</label>
+                    <input type="text" name="asset_number" id="modal_asset_number" tabindex="7"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Enter asset number..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modal_remarks').focus();}">
+                </div>
+
+                <div style="margin-bottom: 25px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Remarks</label>
+                    <select name="remarks" id="modal_remarks" tabindex="8"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; cursor: pointer; transition: all 0.3s ease;"
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('addItemForm').submit();}">
+                        <option value="Idle">Idle</option>
+                        <option value="Active">Active</option>
+                        <option value="Defective">Defective</option>
+                    </select>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div style="display: flex; gap: 12px; justify-content: flex-end; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+                    <button type="button" onclick="closeAddItemModal()" 
+                        style="padding: 12px 24px; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; background: transparent; color: #b8c7e0; font-size: 0.95rem; cursor: pointer; transition: all 0.3s ease;"
+                        onmouseover="this.style.background='rgba(255,255,255,0.1)';this.style.color='white'"
+                        onmouseout="this.style.background='transparent';this.style.color='#b8c7e0'">
+                        <i class="fas fa-times" style="margin-right: 8px;"></i>Cancel
+                    </button>
+                    <button type="submit" 
+                        style="padding: 12px 24px; border: none; border-radius: 8px; background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%); color: white; font-size: 0.95rem; font-weight: 500; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(74, 144, 226, 0.3);"
+                        onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 6px 20px rgba(74, 144, 226, 0.4)'"
+                        onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 4px 15px rgba(74, 144, 226, 0.3)'">
+                        <i class="fas fa-save" style="margin-right: 8px;"></i>Save Item
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Item Modal -->
+<div id="editItemModal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(5px);" onclick="closeEditItemModalOnBackground(event)">
+    <div style="background: linear-gradient(135deg, #0d1b2a 0%, #1a2b4b 100%); margin: 5% auto; padding: 0; border: 2px solid rgba(74, 144, 226, 0.5); border-radius: 15px; width: 90%; max-width: 600px; max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.5); position: relative;" onclick="event.stopPropagation();">
+        <!-- Modal Header -->
+        <div style="background: rgba(74, 144, 226, 0.2); padding: 20px; border-bottom: 2px solid rgba(74, 144, 226, 0.5); border-radius: 13px 13px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: #60a5fa; margin: 0; font-size: 1.3rem; font-weight: 600;">
+                <i class="fas fa-edit" style="margin-right: 10px;"></i>Edit Item
+            </h3>
+            <button type="button" onclick="closeEditItemModal()" style="background: none; border: none; color: #94a3b8; font-size: 1.5rem; cursor: pointer; padding: 0; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.3s ease;" onmouseover="this.style.color='#ef4444';this.style.background='rgba(239,68,68,0.1)'" onmouseout="this.style.color='#94a3b8';this.style.background='none'">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <!-- Modal Body -->
+        <div style="padding: 25px;">
+            <form id="editItemForm" method="POST" action="">
+                <input type="hidden" id="edit_item_id" name="item_id">
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Item Name *</label>
+                    <input type="text" name="item_name" id="edit_item_name" required tabindex="1"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Enter item name..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('edit_item_type').focus();}">
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Item Type</label>
+                    <input type="text" name="item_type" id="edit_item_type" tabindex="2" list="editItemTypeList" onchange="updateEditAllocationFromType()"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Type or select item type..."
+                        onmousedown="handleItemTypeClick('edit_item_type')"
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('edit_allocation').focus();}">
+                    <datalist id="editItemTypeList">
+                        {% for type in item_types %}
+                        <option value="{{ type }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Allocation</label>
+                    <select name="allocation" id="edit_allocation" tabindex="3"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; cursor: pointer; transition: all 0.3s ease;"
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('edit_location').focus();}">
+                        <option value="">-- Select Allocation --</option>
+                        <option value="hardware">Hardware</option>
+                        <option value="software">Software</option>
+                    </select>
+                    <small style="color: #64748b; font-size: 0.8rem; margin-top: 5px; display: block;">Auto-populated based on Item Type selection</small>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Location</label>
+                    <input type="text" name="location" id="edit_location" tabindex="4" list="editLocationList"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Type or select location..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('edit_quantity').focus();}">
+                    <datalist id="editLocationList">
+                        {% for location in locations %}
+                        <option value="{{ location }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Quantity *</label>
+                    <input type="number" name="quantity" id="edit_quantity" required tabindex="5" min="1" value="1"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Enter quantity..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('edit_serial_number').focus();}">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Serial Number</label>
+                    <input type="text" name="serial_number" id="edit_serial_number" tabindex="6"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Enter serial number..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('edit_asset_number').focus();}">
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Asset Number</label>
+                    <input type="text" name="asset_number" id="edit_asset_number" tabindex="7"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; transition: all 0.3s ease;"
+                        placeholder="Enter asset number..."
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('edit_remarks').focus();}">
+                </div>
+
+                <div style="margin-bottom: 25px;">
+                    <label style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500; font-size: 0.95rem;">Remarks</label>
+                    <select name="remarks" id="edit_remarks" tabindex="8"
+                        style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 0.95rem; box-sizing: border-box; cursor: pointer; transition: all 0.3s ease;"
+                        onfocus="this.style.borderColor='#4a90e2';this.style.boxShadow='0 0 0 3px rgba(74,144,226,0.1)'"
+                        onblur="this.style.borderColor='rgba(255,255,255,0.2)';this.style.boxShadow='none'"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('editItemForm').submit();}">
+                        <option value="Idle">Idle</option>
+                        <option value="Active">Active</option>
+                        <option value="Defective">Defective</option>
+                    </select>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div style="display: flex; gap: 12px; justify-content: flex-end; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+                    <button type="button" onclick="closeEditItemModal()" 
+                        style="padding: 12px 24px; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; background: transparent; color: #b8c7e0; font-size: 0.95rem; cursor: pointer; transition: all 0.3s ease;"
+                        onmouseover="this.style.background='rgba(255,255,255,0.1)';this.style.color='white'"
+                        onmouseout="this.style.background='transparent';this.style.color='#b8c7e0'">
+                        <i class="fas fa-times" style="margin-right: 8px;"></i>Cancel
+                    </button>
+                    <button type="submit" 
+                        style="padding: 12px 24px; border: none; border-radius: 8px; background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%); color: white; font-size: 0.95rem; font-weight: 500; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(74, 144, 226, 0.3);"
+                        onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 6px 20px rgba(74, 144, 226, 0.4)'"
+                        onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 4px 15px rgba(74, 144, 226, 0.3)'">
+                        <i class="fas fa-save" style="margin-right: 8px;"></i>Update Item
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function updateFilterInput(field) {
+    const container = document.getElementById('filter_value_container');
+    const currentValue = '{{ request.args.get('filter_value', '') }}';
+    
+    if (field === 'item_type') {
+        // Get item types from Flask template context
+        const itemTypes = {{ item_types|tojson }};
+        
+        let optionsHTML = '<option value="">-- Select Type --</option>';
+        itemTypes.forEach(type => {
+            const selected = currentValue === type ? 'selected' : '';
+            optionsHTML += `<option value="${type}" ${selected}>${type}</option>`;
+        });
+        
+        container.innerHTML = `
+            <label for="filter_value" style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Value</label>
+            <select id="filter_value" name="filter_value" onchange="this.form.submit()"
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;">
+                ${optionsHTML}
+            </select>
+        `;
+    } else if (field === 'allocation') {
+        container.innerHTML = `
+            <label for="filter_value" style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Value</label>
+            <select id="filter_value" name="filter_value" onchange="this.form.submit()"
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;">
+                <option value="">-- Select Allocation --</option>
+                <option value="hardware" ${currentValue === 'hardware' ? 'selected' : ''}>hardware</option>
+                <option value="software" ${currentValue === 'software' ? 'selected' : ''}>software</option>
+            </select>
+        `;
+    } else if (field === 'remarks') {
+        container.innerHTML = `
+            <label for="filter_value" style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Value</label>
+            <select id="filter_value" name="filter_value" onchange="this.form.submit()"
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;">
+                <option value="">-- Select Status --</option>
+                <option value="Active" ${currentValue === 'Active' ? 'selected' : ''} style="background: #1a2b4b; color: #10b981;"> Active</option>
+                <option value="Idle" ${currentValue === 'Idle' ? 'selected' : ''} style="background: #1a2b4b; color: #6b7280;"> Idle</option>
+                <option value="Defective" ${currentValue === 'Defective' ? 'selected' : ''} style="background: #1a2b4b; color: #ef4444;"> Defective</option>
+            </select>
+        `;
+    } else {
+        // For location and any other field - use text input
+        container.innerHTML = `
+            <label for="filter_value" style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Value</label>
+            <input type="text" id="filter_value" name="filter_value" value="${currentValue}" 
+                onchange="this.form.submit()" 
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                placeholder="Enter search value...">
+        `;
+    }
+}
+
+// Initialize on page load
+const currentField = '{{ request.args.get('filter_field', '') }}';
+if (currentField) {
+    updateFilterInput(currentField);
+}
+
+// Toggle edit mode for action buttons
+function toggleEditMode() {
+    const actionCols = document.querySelectorAll('.actions-col');
+    const editBtn = document.getElementById('editToggleBtn');
+    let isEditMode = false;
+    actionCols.forEach(col => {
+        if (col.style.display === 'none') {
+            col.style.display = 'table-cell';
+            isEditMode = true;
+        } else {
+            col.style.display = 'none';
+            isEditMode = false;
+        }
+    });
+    // Update button text and color
+    if (editBtn) {
+        if (isEditMode) {
+            // Entering edit mode - change to sky blue "Back" button
+            editBtn.textContent = 'Back';
+            editBtn.style.background = 'linear-gradient(135deg, #4a90e2 0%, #357abd 100%)';
+            editBtn.style.border = '1px solid rgba(74, 144, 226, 0.5)';
+        } else {
+            // Exiting edit mode - reset to gray "Edit" button
+            editBtn.textContent = 'Edit';
+            editBtn.style.background = 'rgba(255,255,255,0.1)';
+            editBtn.style.border = '1px solid rgba(255,255,255,0.2)';
+        }
+    }
+    // Save edit mode state to localStorage
+    localStorage.setItem('inventory_edit_mode', isEditMode ? 'true' : 'false');
+}
+
+// Restore edit mode on page load
+function restoreEditMode() {
+    const isEditMode = localStorage.getItem('inventory_edit_mode') === 'true';
+    const editBtn = document.getElementById('editToggleBtn');
+    if (isEditMode) {
+        const actionCols = document.querySelectorAll('.actions-col');
+        actionCols.forEach(col => {
+            col.style.display = 'table-cell';
+        });
+        // Update button text to Back and apply sky blue color
+        if (editBtn) {
+            editBtn.textContent = 'Back';
+            editBtn.style.background = 'linear-gradient(135deg, #4a90e2 0%, #357abd 100%)';
+            editBtn.style.border = '1px solid rgba(74, 144, 226, 0.5)';
+        }
+    }
+}
+
+// Add Item Modal Functions
+function openAddItemModal() {
+    const modal = document.getElementById('addItemModal');
+    if (modal) {
+        modal.style.display = 'block';
+        document.body.style.overflow = 'hidden'; // Prevent background scrolling
+        // Focus on item name field
+        setTimeout(() => {
+            const itemNameInput = document.getElementById('modal_item_name');
+            if (itemNameInput) itemNameInput.focus();
+        }, 100);
+    }
+}
+
+function closeAddItemModal() {
+    const modal = document.getElementById('addItemModal');
+    if (modal) {
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto'; // Restore scrolling
+        // Reset form
+        const form = document.getElementById('addItemForm');
+        if (form) form.reset();
+    }
+}
+
+function closeAddItemModalOnBackground(event) {
+    // Close modal when clicking on the background (not the modal content)
+    if (event.target.id === 'addItemModal') {
+        closeAddItemModal();
+    }
+}
+
+// Handle item type field click to show all suggestions
+function handleItemTypeClick(fieldId) {
+    const field = document.getElementById(fieldId);
+    if (field && field.value) {
+        // Store current value
+        const currentValue = field.value;
+        
+        // Clear value temporarily to show all suggestions
+        field.value = '';
+        
+        // Force the datalist to update by triggering input event
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        
+        // Restore after a short delay if user doesn't select anything
+        setTimeout(function() {
+            if (field.value === '') {
+                field.value = currentValue;
+            }
+        }, 200);
+    }
+}
+
+// Auto-populate allocation based on item type
+function updateAllocationFromType() {
+    const itemType = document.getElementById('modal_item_type').value;
+    const allocationSelect = document.getElementById('modal_allocation');
+    
+    if (itemType && allocationSelect) {
+        // Hardware types: Desktop, Laptop, Mac, Monitor, etc.
+        const hardwareTypes = ['Desktop', 'Laptop', 'Mac', 'Monitor', 'Printer', 'Scanner', 'Projector', 'Router', 'Switch', 'Access Point', 'IP Phone', 'UPS', 'Server', 'Workstation', 'Tablet', 'Mobile Phone', 'Camera', 'Speaker', 'Microphone', 'Keyboard', 'Mouse', 'Webcam', 'Headset', 'Docking Station', 'External Drive', 'KVM', 'Firewall', 'NAS', 'AVR', 'Phone', 'Biometrics', 'Chair'];
+        
+        // Software types: Office 365, Adobe, Antivirus, etc.
+        const softwareTypes = ['Office 365', 'Adobe Creative Cloud', 'Antivirus', 'Operating System', 'Database License', 'Development Tool', 'Design Software', 'Productivity Software', 'Security Software', 'Backup Software', 'Monitoring Software', 'Virtualization Software', 'Communication Software'];
+        
+        if (hardwareTypes.includes(itemType)) {
+            allocationSelect.value = 'hardware';
+        } else if (softwareTypes.includes(itemType)) {
+            allocationSelect.value = 'software';
+        }
+    }
+}
+
+// Edit Item Modal Functions
+function openEditItemModal(id, itemName, itemType, allocation, location, quantity, serialNumber, assetNumber, remarks) {
+    const modal = document.getElementById('editItemModal');
+    const form = document.getElementById('editItemForm');
+    
+    if (modal && form) {
+        // Set the form action with the item ID
+        form.action = `/edit_item/${id}`;
+        
+        // Populate form fields
+        document.getElementById('edit_item_id').value = id;
+        document.getElementById('edit_item_name').value = itemName || '';
+        document.getElementById('edit_item_type').value = itemType || '';
+        document.getElementById('edit_allocation').value = allocation || '';
+        document.getElementById('edit_location').value = location || '';
+        document.getElementById('edit_quantity').value = quantity || 1;
+        document.getElementById('edit_serial_number').value = serialNumber || '';
+        document.getElementById('edit_asset_number').value = assetNumber || '';
+        document.getElementById('edit_remarks').value = remarks || 'Idle';
+        
+        // Show modal
+        modal.style.display = 'block';
+        document.body.style.overflow = 'hidden';
+        
+        // Focus on item name field
+        setTimeout(() => {
+            const itemNameInput = document.getElementById('edit_item_name');
+            if (itemNameInput) itemNameInput.focus();
+        }, 100);
+    }
+}
+
+function closeEditItemModal() {
+    const modal = document.getElementById('editItemModal');
+    if (modal) {
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+}
+
+function closeEditItemModalOnBackground(event) {
+    // Close modal when clicking on the background (not the modal content)
+    if (event.target.id === 'editItemModal') {
+        closeEditItemModal();
+    }
+}
+
+// Auto-populate allocation based on item type for edit modal
+function updateEditAllocationFromType() {
+    const itemType = document.getElementById('edit_item_type').value;
+    const allocationSelect = document.getElementById('edit_allocation');
+    
+    if (itemType && allocationSelect) {
+        // Hardware types: Desktop, Laptop, Mac, Monitor, etc.
+        const hardwareTypes = ['Desktop', 'Laptop', 'Mac', 'Monitor', 'Printer', 'Scanner', 'Projector', 'Router', 'Switch', 'Access Point', 'IP Phone', 'UPS', 'Server', 'Workstation', 'Tablet', 'Mobile Phone', 'Camera', 'Speaker', 'Microphone', 'Keyboard', 'Mouse', 'Webcam', 'Headset', 'Docking Station', 'External Drive', 'KVM', 'Firewall', 'NAS', 'AVR', 'Phone', 'Biometrics', 'Chair'];
+        
+        // Software types: Office 365, Adobe, Antivirus, etc.
+        const softwareTypes = ['Office 365', 'Adobe Creative Cloud', 'Antivirus', 'Operating System', 'Database License', 'Development Tool', 'Design Software', 'Productivity Software', 'Security Software', 'Backup Software', 'Monitoring Software', 'Virtualization Software', 'Communication Software'];
+        
+        if (hardwareTypes.includes(itemType)) {
+            allocationSelect.value = 'hardware';
+        } else if (softwareTypes.includes(itemType)) {
+            allocationSelect.value = 'software';
+        }
+    }
+}
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        const addModal = document.getElementById('addItemModal');
+        const editModal = document.getElementById('editItemModal');
+        if (addModal && addModal.style.display === 'block') {
+            closeAddItemModal();
+        }
+        if (editModal && editModal.style.display === 'block') {
+            closeEditItemModal();
+        }
+    }
+});
+
+// Delete Confirmation Modal
+let deleteFormId = null;
+
+function showDeleteModal(itemId, itemName) {
+    deleteFormId = itemId;
+    document.getElementById('deleteItemName').textContent = itemName;
+    document.getElementById('deleteModal').style.display = 'block';
+}
+
+function closeDeleteModal() {
+    document.getElementById('deleteModal').style.display = 'none';
+    deleteFormId = null;
+}
+
+function confirmDelete() {
+    if (deleteFormId) {
+        // Create and submit form dynamically
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/delete_item/${deleteFormId}`;
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        const addModal = document.getElementById('addItemModal');
+        const editModal = document.getElementById('editItemModal');
+        const deleteModal = document.getElementById('deleteModal');
+        if (addModal && addModal.style.display === 'block') {
+            closeAddItemModal();
+        }
+        if (editModal && editModal.style.display === 'block') {
+            closeEditItemModal();
+        }
+        if (deleteModal && deleteModal.style.display === 'block') {
+            closeDeleteModal();
+        }
+    }
+});
+
+// Call restore on page load
+restoreEditMode();
+</script>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" style="display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(4px);">
+    <div style="background: linear-gradient(135deg, #1a2b4b 0%, #243658 100%); margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); animation: modalSlideIn 0.3s ease;">
+        <!-- Header -->
+        <div style="background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(239, 68, 68, 0.1) 100%); padding: 20px; border-radius: 12px 12px 0 0; border-bottom: 1px solid rgba(239, 68, 68, 0.3);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-exclamation-triangle" style="color: #ef4444; font-size: 1.5rem;"></i>
+                <h3 style="color: white; margin: 0; font-size: 1.2rem;">Confirm Delete</h3>
+            </div>
+        </div>
+        
+        <!-- Body -->
+        <div style="padding: 25px;">
+            <p style="color: #b8c7e0; margin: 0 0 15px 0; font-size: 1rem; line-height: 1.5;">
+                Are you sure you want to delete this item?
+            </p>
+            <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 5px;">
+                <p style="color: #ef4444; margin: 0; font-weight: 600; font-size: 0.95rem;">
+                    <i class="fas fa-box" style="margin-right: 8px;"></i>
+                    <span id="deleteItemName" style="color: white;"></span>
+                </p>
+            </div>
+            <p style="color: #94a3b8; margin: 15px 0 0 0; font-size: 0.85rem;">
+                <i class="fas fa-info-circle" style="margin-right: 5px;"></i>
+                This action cannot be undone.
+            </p>
+        </div>
+        
+        <!-- Footer -->
+        <div style="padding: 20px 25px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" onclick="closeDeleteModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <i class="fas fa-times"></i> Cancel
+            </button>
+            <button type="button" onclick="confirmDelete()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(239, 68, 68, 0.8); border: 1px solid rgba(239, 68, 68, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <i class="fas fa-trash"></i> Delete
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

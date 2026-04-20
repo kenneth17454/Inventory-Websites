@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Actutek Inventory System{% endblock %}
+
+{% block page_title %}Dashboard Overview{% endblock %}
+
+{% block content %}
+<div class="content-card">
+    <h2 style="text-align: left;"><i class="fas fa-chart-line" style="margin-right: 10px; color: #4a90e2;"></i>Dashboard Analytics</h2>
+    <div style="display: flex; gap: 60px; justify-content: space-between; align-items: flex-start; width: 100%;">
+        <div style="flex: 1; min-width: 0;">
+            <h3 style="text-align: center; margin-bottom: 20px; color: #b8c7e0;"><i class="fas fa-chart-pie" style="margin-right: 10px; color: #4a90e2;"></i>Hardware vs Software Distribution</h3>
+            <canvas id="hardwareSoftwareChart" style="width: 100%; max-height: 500px;"></canvas>
+        </div>
+        <div style="flex: 1; min-width: 0;">
+            <h3 style="text-align: center; margin-bottom: 20px; color: #b8c7e0;"><i class="fas fa-chart-bar" style="margin-right: 10px; color: #4a90e2;"></i>Status Distribution by Quantity</h3>
+            <canvas id="statusChart" style="width: 100%; max-height: 500px;"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="content-card">
+    <h2><i class="fas fa-clock" style="margin-right: 10px; color: #4a90e2;"></i>Recent Requests</h2>
+    {% if my_requests %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>User ID</th>
+                    <th>User Name</th>
+                    <th>Item</th>
+                    <th>Type</th>
+                    <th>Qty</th>
+                    <th>Request Type</th>
+                    <th>Date</th>
+                    <th>Expected Return</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in my_requests %}
+                <tr>
+                    <td>{{ req.id }}</td>
+                    <td>{{ req.user_id }}</td>
+                    <td>{{ req.user_name or 'Not specified' }}</td>
+                    <td>{{ req.item_name }}</td>
+                    <td>{{ req.item_type }}</td>
+                    <td>{{ req.quantity }}</td>
+                    <td>{{ req.request_type }}</td>
+                    <td>{{ req.date_of_request }}</td>
+                    <td>{{ req.expected_return_date or '-' }}</td>
+                    <td>
+                        {% if req.display_status == 'Late' %}
+                            <span style="color: #dc2626; font-weight: 500;">⚠️ {{ req.display_status }}</span>
+                        {% elif req.display_status == 'Pending' %}
+                            <span style="color: #f59e0b; font-weight: 500;">⏳ {{ req.display_status }}</span>
+                        {% elif req.display_status == 'Approved' %}
+                            <span style="color: #10b981; font-weight: 500;">✅ {{ req.display_status }}</span>
+                        {% elif req.display_status == 'Rejected' %}
+                            <span style="color: #ef4444; font-weight: 500;">❌ {{ req.display_status }}</span>
+                        {% else %}
+                            {{ req.display_status }}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div style="text-align: right; margin-top: 15px;">
+            <a href="{{ url_for('request_area') }}?show=return-list" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; margin-right: 10px;">Return Item</a>
+            <a href="{{ url_for('request_area') }}" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Create New Request</a>
+        </div>
+    {% else %}
+        <p>No requests found. <a href="{{ url_for('request_area') }}" style="color: #60a5fa;">Submit a request</a></p>
+    {% endif %}
+</div>
+
+<div class="content-card">
+    <h2><i class="fas fa-history" style="margin-right: 10px; color: #4a90e2;"></i>Recent Activity</h2>
+    {% if recent_activities %}
+        <ul class="activity-list">
+            {% for activity in recent_activities %}
+            <li class="activity-item">
+                <div class="activity-title">{{ activity.item_name }} ({{ activity.item_type or 'N/A' }})</div>
+                <div class="activity-meta">
+                    Status: {{ activity.status or 'N/A' }} | Location: {{ activity.location or 'N/A' }} | 
+                    <span class="activity-time">{{ activity.updated_at.strftime('%Y-%m-%d %H:%M') if activity.updated_at else 'N/A' }}</span>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No recent activity found.</p>
+    {% endif %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+<script>
+// Register the datalabels plugin
+Chart.register(ChartDataLabels);
+
+// Calculate percentages
+const hardwareCount = {{ hardware_count }};
+const softwareCount = {{ software_count }};
+const total = hardwareCount + softwareCount;
+
+const hardwarePercent = total > 0 ? Math.round((hardwareCount / total) * 100) : 0;
+const softwarePercent = total > 0 ? Math.round((softwareCount / total) * 100) : 0;
+
+// Hardware vs Software Bar Chart
+const ctx = document.getElementById('hardwareSoftwareChart').getContext('2d');
+const hardwareSoftwareChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: ['Hardware', 'Software'],
+        datasets: [{
+            label: 'Count',
+            data: [hardwareCount, softwareCount],
+            backgroundColor: ['#1e3a8a', '#3b82f6'],
+            borderColor: ['#1e40af', '#2563eb'],
+            borderWidth: 2
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Inventory by Type', color: '#b8c7e0' },
+            datalabels: {
+                color: '#ffffff',
+                font: { size: 14, weight: 'bold' },
+                anchor: 'end',
+                align: 'top',
+                formatter: function(value) { return value; }
+            }
+        },
+        scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Count', color: '#b8c7e0' }, ticks: { color: '#b8c7e0' } },
+            x: { ticks: { color: '#b8c7e0' } }
+        },
+        onClick: function(event, elements) {
+            if (elements.length > 0) {
+                const index = elements[0].index;
+                const label = this.data.labels[index];
+                const allocation = label.toLowerCase(); // 'hardware' or 'software'
+                window.location.href = `/inventory?filter_field=allocation&filter_value=${allocation}`;
+            }
+        },
+        onHover: function(event, elements) {
+            event.native.target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+        }
+    }
+});
+
+// Status Distribution Bar Chart (by Quantity)
+const statusData = {{ status_data | tojson }};
+const statusColors = {
+    'Active': '#10b981',
+    'Idle': '#6b7280',
+    'Defective': '#ef4444',
+    'No Status': '#9ca3af'
+};
+
+const statusLabels = statusData.map(item => item.status);
+const statusValues = statusData.map(item => item.quantity);
+const statusColorsMapped = statusData.map(item => statusColors[item.status] || '#9ca3af');
+
+const statusChartCtx = document.getElementById('statusChart').getContext('2d');
+new Chart(statusChartCtx, {
+    type: 'bar',
+    data: {
+        labels: statusLabels,
+        datasets: [{
+            label: 'Quantity',
+            data: statusValues,
+            backgroundColor: statusColorsMapped,
+            borderWidth: 2
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Status by Quantity', color: '#b8c7e0' },
+            datalabels: {
+                color: '#ffffff',
+                font: { size: 14, weight: 'bold' },
+                anchor: 'end',
+                align: 'top',
+                formatter: function(value) { return value; }
+            }
+        },
+        scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Quantity', color: '#b8c7e0' }, ticks: { color: '#b8c7e0' } },
+            x: { ticks: { color: '#b8c7e0' } }
+        },
+        onClick: function(event, elements) {
+            if (elements.length > 0) {
+                const index = elements[0].index;
+                const status = this.data.labels[index];
+                window.location.href = `/inventory?filter_field=remarks&filter_value=${status}`;
+            }
+        },
+        onHover: function(event, elements) {
+            event.native.target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+        }
+    }
+});
+</script>
+{% endblock %}

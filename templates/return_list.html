@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Request Area - Actutek Inventory System{% endblock %}
+
+{% block page_title %}Return Area{% endblock %}
+
+{% block content %}
+
+<div class="content-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+        <h3 style="margin: 0; color: white;">Request List</h3>
+    </div>
+    
+    {% if requests %}
+    <table class="table">
+        <thead>
+            <tr>
+                <th>User Name</th>
+                <th>Recipient Dept</th>
+                <th>Item Type</th>
+                <th>Quantity</th>
+                <th>Date of Request</th>
+                <th>Expected Return</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for request in requests %}
+            <tr data-request-id="{{ request.id }}">
+                <td>{{ request.user_name or 'Not specified' }}</td>
+                <td>{{ request.receiving_dept }}</td>
+                <td>{{ request.item_type }}</td>
+                <td>{{ request.quantity }}</td>
+                <td>{{ request.date_of_request }}</td>
+                <td>{{ request.expected_return_date or 'N/A' }}</td>
+                <td>
+                    {% if request.display_status == 'Late' %}
+                        <span style="color: #dc2626; font-weight: 500;">⚠️ {{ request.display_status }}</span>
+                    {% elif request.display_status == 'Pending' %}
+                        <span style="color: #f59e0b; font-weight: 500;">⏳ {{ request.display_status }}</span>
+                    {% elif request.display_status == 'Approved' %}
+                        <span style="color: #10b981; font-weight: 500;">✅ {{ request.display_status }}</span>
+                    {% elif request.display_status == 'Rejected' %}
+                        <span style="color: #ef4444; font-weight: 500;">❌ {{ request.display_status }}</span>
+                    {% else %}
+                        {{ request.display_status }}
+                    {% endif %}
+                </td>
+                <td style="padding: 5px; display: flex; gap: 5px;">
+                    <a href="{{ url_for('edit_request', id=request.id) }}" class="btn" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease;">Return</a>
+                    <button type="button" onclick="showRequestDetails({{ request.id }})" class="btn" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease;"><i class="fas fa-eye"></i> View</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+    
+    {% if not requests %}
+    <div style="background: rgba(74, 144, 226, 0.05); border: 1px solid rgba(74, 144, 226, 0.2); border-radius: 12px; padding: 60px 40px; text-align: center;">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+            <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.2); display: flex; align-items: center; justify-content: center;">
+                <i class="fas fa-check" style="color: #4a90e2; font-size: 28px;"></i>
+            </div>
+            <h4 style="color: #4a90e2; margin: 0; font-weight: 600;">All Good!</h4>
+            <p style="color: #b8c7e0; margin: 0; font-size: 0.95rem;">No requests found. The inventory is clear.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Request Details Modal -->
+<div id="requestModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
+    <div style="background: #0d1b2a; margin: 50px auto; padding: 30px; border-radius: 12px; max-width: 900px; width: 90%; border: 1px solid rgba(255,255,255,0.1); position: relative;">
+        <button onclick="closeRequestModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        
+        <h3 style="color: white; margin: 0 0 25px 0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">Request Details</h3>
+        
+        <div id="modalContent" style="color: white;">
+            <!-- Content will be populated by JavaScript -->
+        </div>
+    </div>
+</div>
+
+<script>
+// Store all requests data for the modal
+const requestsData = {
+    {% for request in requests %}
+    {{ request.id }}: {
+        id: {{ request.id }},
+        user_id: "{{ request.user_id }}",
+        user_name: "{{ request.user_name or 'Not specified' }}",
+        originating_dept: "{{ request.originating_dept }}",
+        receiving_dept: "{{ request.receiving_dept }}",
+        item_name: "{{ request.item_name }}",
+        item_type: "{{ request.item_type }}",
+        quantity: {{ request.quantity }},
+        request_type: "{{ request.request_type }}",
+        date_of_request: "{{ request.date_of_request }}",
+        expected_return_date: "{{ request.expected_return_date or 'N/A' }}",
+        status: "{{ request.display_status or request.status }}",
+        email_address: "{{ request.email_address or 'N/A' }}",
+        notes: "{{ request.notes or '' }}"
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+};
+
+function showRequestDetails(requestId) {
+    const request = requestsData[requestId];
+    if (!request) return;
+    
+    let statusHtml = request.status;
+    if (request.status === 'Late') {
+        statusHtml = '<span style="color: #dc2626; font-weight: 500;">⚠️ Late</span>';
+    } else if (request.status === 'Pending') {
+        statusHtml = '<span style="color: #f59e0b; font-weight: 500;">⏳ Pending</span>';
+    } else if (request.status === 'Approved') {
+        statusHtml = '<span style="color: #10b981; font-weight: 500;">✅ Approved</span>';
+    } else if (request.status === 'Rejected') {
+        statusHtml = '<span style="color: #ef4444; font-weight: 500;">❌ Rejected</span>';
+    }
+    
+    const content = `
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background: rgba(74, 144, 226, 0.2);">
+                    <th style="padding: 12px; text-align: left; border: 1px solid rgba(255,255,255,0.1); color: #60a5fa;">Field</th>
+                    <th style="padding: 12px; text-align: left; border: 1px solid rgba(255,255,255,0.1); color: #60a5fa;">Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>ID</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.id}</td></tr>
+                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>User ID</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.user_id}</td></tr>
+                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>User Name</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.user_name}</td></tr>
+                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Email Address</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.email_address}</td></tr>
+                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Source Dept</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.originating_dept}</td></tr>
+                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Recipient Dept</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.receiving_dept}</td></tr>
+                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Item Name</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.item_name}</td></tr>
+                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Item Type</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.item_type}</td></tr>
+                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Quantity</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1); font-weight: bold;">${request.quantity}</td></tr>
+                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Request Type</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.request_type}</td></tr>
+                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Date of Request</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.date_of_request}</td></tr>
+                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Expected Return</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.expected_return_date}</td></tr>
+                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Status</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${statusHtml}</td></tr>
+                ${request.notes ? `<tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Notes</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.notes}</td></tr>` : ''}
+            </tbody>
+        </table>
+    `;
+    
+    document.getElementById('modalContent').innerHTML = content;
+    document.getElementById('requestModal').style.display = 'block';
+}
+
+function closeRequestModal() {
+    document.getElementById('requestModal').style.display = 'none';
+}
+
+// Close modal when clicking outside
+document.getElementById('requestModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeRequestModal();
+    }
+});
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeRequestModal();
+    }
+});
+</script>
+
+{% endblock %}

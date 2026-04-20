@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Add Item - Actutek Inventory System{% endblock %}
+
+{% block page_title %}Add New Inventory Item{% endblock %}
+
+{% block content %}
+<div class="content-card">
+    <h2>Add New Item</h2>
+    
+    <form method="POST" style="max-width: 600px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+            <div>
+                <label for="item_name" style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500;">Item Name *</label>
+                <input type="text" id="item_name" name="item_name" required 
+                    list="item_name_suggestions"
+                    style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 1rem;"
+                    placeholder="Enter item name...">
+            </div>
+            
+            <datalist id="item_name_suggestions">
+                {% for name in item_names %}
+                <option value="{{ name }}">
+                {% endfor %}
+            </datalist>
+            <div>
+                <label for="item_type" style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500;">Type</label>
+                <input type="text" id="item_type" name="item_type" list="type_suggestions" 
+                    style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 1rem;"
+                    placeholder="">
+            </div>
+        </div>
+        
+        <datalist id="type_suggestions">
+            <!-- Hardware Items -->
+            <option value="Server">
+            <option value="Network Cabinet">
+            <option value="Access Point">
+            <option value="Switch">
+            <option value="Laptop">
+            <option value="Computer (Desktop)">
+            <option value="Telephone">
+            <option value="Projector">
+            <option value="Printer">
+            <option value="Mobile Phone">
+            <!-- Software Items -->
+            <option value="Backup">
+            <option value="Firewall">
+            <option value="ISP">
+        </datalist>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="location" style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500;">Location</label>
+            <input type="text" id="location" name="location" 
+                list="location_suggestions"
+                style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 1rem;">
+        </div>
+        
+        <datalist id="location_suggestions">
+            {% for location in locations %}
+            <option value="{{ location }}">
+            {% endfor %}
+        </datalist>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+            <div>
+                <label for="quantity" style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500;">Quantity *</label>
+                <input type="number" id="quantity" name="quantity" min="1" value="1" required 
+                    style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 1rem;">
+            </div>
+            
+            <div>
+                <label for="asset_number" style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500;">Asset Number</label>
+                <input type="text" id="asset_number" name="asset_number" 
+                    style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 1rem;">
+            </div>
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="serial_number" style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500;">Serial Number</label>
+            <input type="text" id="serial_number" name="serial_number" 
+                style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 1rem;">
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="allocation" style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500;">Allocation</label>
+            <input type="text" id="allocation" name="allocation" 
+                style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 1rem;"
+                placeholder="e.g., hardware, software, or custom">
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="remarks" style="display: block; margin-bottom: 8px; color: #b8c7e0; font-weight: 500;">Status</label>
+            <select id="remarks" name="remarks" 
+                style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; background: #1a2b4b; color: white; font-size: 1rem;">
+                <option value="">-- Select Status --</option>
+                <option value="Active" style="background: #1a2b4b; color: #10b981;"> Active</option>
+                <option value="Idle" style="background: #1a2b4b; color: #6b7280;"> Idle</option>
+                <option value="Defective" style="background: #1a2b4b; color: #ef4444;"> Defective</option>
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 10px;">
+            <button type="submit" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Add Item</button>
+            <a href="{{ url_for('inventory') }}" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+// Hardware and Software category mapping
+const hardwareItems = ['Server', 'Network Cabinet', 'Access Point', 'Switch', 'Laptop', 'Computer (Desktop)', 'Telephone', 'Projector', 'Printer', 'Mobile Phone'];
+const softwareItems = ['Backup', 'Firewall', 'ISP'];
+
+// Auto-set allocation based on item type
+document.getElementById('item_type').addEventListener('input', function() {
+    const itemType = this.value.trim();
+    const allocationField = document.getElementById('allocation');
+    
+    if (hardwareItems.includes(itemType)) {
+        allocationField.value = 'hardware';
+    } else if (softwareItems.includes(itemType)) {
+        allocationField.value = 'software';
+    }
+    // If not in either list, user can manually type
+});
+
+// Also handle change event for dropdown selection
+document.getElementById('item_type').addEventListener('change', function() {
+    const itemType = this.value.trim();
+    const allocationField = document.getElementById('allocation');
+    
+    if (hardwareItems.includes(itemType)) {
+        allocationField.value = 'hardware';
+    } else if (softwareItems.includes(itemType)) {
+        allocationField.value = 'software';
+    }
+});
+</script>
+{% endblock %}

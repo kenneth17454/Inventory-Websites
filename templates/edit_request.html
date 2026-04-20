@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Request - Actutek Inventory System{% endblock %}
+
+{% block page_title %}Edit Request{% endblock %}
+
+{% block content %}
+<div class="content-card">
+    <h2>Edit Request #{{ request.id }}</h2>
+    <p>Update your request details below.</p>
+</div>
+
+<div class="content-card">
+    <form method="POST" action="{{ url_for('edit_request', id=request.id) }}" onsubmit="return validateSignatureBeforeSubmit(event);">
+        
+        <!-- User Section -->
+        <div style="border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; margin-bottom: 25px; background: rgba(26, 43, 75, 0.5);">
+            <h4 style="color: #60a5fa; margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                <i class="fas fa-user"></i> User Information
+            </h4>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Requesting User ID</label>
+                <input type="text" value="{{ request.user_id }}" readonly
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                <input type="hidden" name="user_id" value="{{ request.user_id }}">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Source Department</label>
+                <input type="text" value="{{ request.originating_dept }}" readonly
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                <input type="hidden" name="originating_dept" value="{{ request.originating_dept }}">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Recipient Department</label>
+                <input type="text" value="{{ request.receiving_dept }}" readonly
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                <input type="hidden" name="receiving_dept" value="{{ request.receiving_dept }}">
+            </div>
+        </div>
+        
+        <!-- Item Section -->
+        <div style="border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; margin-bottom: 20px; background: rgba(26, 43, 75, 0.5);">
+            <h4 style="color: #60a5fa; margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                <i class="fas fa-box"></i> Item Information
+            </h4>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Item Name</label>
+                <input type="text" value="{{ request.item_name }}" readonly
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                <input type="hidden" name="item_name" value="{{ request.item_name }}">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Item Type</label>
+                <input type="text" value="{{ request.item_type }}" readonly
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                <input type="hidden" name="item_type" value="{{ request.item_type }}">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Original Quantity (Max Return)</label>
+                <input type="text" value="{{ request.quantity }}" readonly
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Quantity</label>
+                <input type="number" name="quantity" id="return_quantity" value="{{ request.quantity }}" required min="1" max="{{ request.quantity }}"
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                    onchange="validateReturnQuantity()">
+                <small id="qty_error" style="color: #ef4444; display: none; margin-top: 5px;">Return quantity cannot exceed original borrowed amount ({{ request.quantity }})</small>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Request Type</label>
+                <input type="text" value="Return" readonly
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                <input type="hidden" name="request_type" value="return">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Date of Return</label>
+                <input type="date" name="date_of_return" id="date_of_return" readonly
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                <input type="hidden" name="date_of_request" id="date_of_request_hidden">
+                <input type="hidden" name="expected_return_date" value="{{ request.expected_return_date }}">
+            </div>
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Notes</label>
+            <textarea name="notes" rows="3"
+                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem; resize: vertical;"
+                placeholder="Enter any additional notes...">{{ request.notes or '' }}</textarea>
+        </div>
+        
+        <!-- Signature Section -->
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Digital Signature <span style="color: #ef4444;">*</span></label>
+            <div style="text-align: center; margin-bottom: 10px;">
+                <small id="signature_warning" style="color: #ef4444; display: none; font-size: 0.85rem;"><i class="fas fa-exclamation-circle"></i> Please provide a digital signature</small>
+            </div>
+            <div style="border: 2px dashed rgba(255,255,255,0.3); border-radius: 8px; padding: 10px; background: rgba(255,255,255,0.05);">
+                {% if request.signature %}
+                <div style="margin-bottom: 10px;">
+                    <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 5px;">Saved Signature:</p>
+                    <img src="{{ url_for('static', filename=request.signature) }}" alt="Digital Signature" style="max-width: 400px; background: white; border-radius: 4px; padding: 5px;">
+                </div>
+                <p style="color: #6b7280; font-size: 0.8rem; margin-bottom: 10px;">Draw new signature below to replace:</p>
+                {% endif %}
+                <canvas id="signatureCanvas" width="500" height="120" style="background: white; border-radius: 4px; cursor: crosshair; display: block; margin: 0 auto; width: 100%;"></canvas>
+                <div style="display: flex; gap: 10px; justify-content: center; margin-top: 10px;">
+                    <button type="button" onclick="clearSignature()" class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; transition: all 0.3s ease;">
+                        <i class="fas fa-eraser" style="margin-right: 6px;"></i> Clear
+                    </button>
+                </div>
+                <input type="hidden" name="signature_data" id="signatureData">
+            </div>
+            <p style="color: #6b7280; font-size: 0.8rem; margin-top: 5px;">Please sign above to confirm this return</p>
+        </div>
+        
+        <div style="display: flex; gap: 10px;">
+            <button type="submit" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;" onclick="return validateSignatureBeforeSubmit(event);">Update Request</button>
+            <a href="{{ url_for('request_area') }}" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; text-decoration: none;">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+function validateReturnQuantity() {
+    const qtyInput = document.getElementById('return_quantity');
+    const maxQty = parseInt(qtyInput.getAttribute('max'));
+    const currentQty = parseInt(qtyInput.value);
+    const errorMsg = document.getElementById('qty_error');
+    
+    if (currentQty > maxQty) {
+        errorMsg.style.display = 'block';
+        qtyInput.value = maxQty;
+    } else {
+        errorMsg.style.display = 'none';
+    }
+}
+
+// Auto-fill Date of Return and Date of Request with today's date
+document.addEventListener('DOMContentLoaded', function() {
+    const today = new Date().toISOString().split('T')[0];
+    const dateOfReturnInput = document.getElementById('date_of_return');
+    const dateOfRequestHidden = document.getElementById('date_of_request_hidden');
+    
+    if (dateOfReturnInput) {
+        dateOfReturnInput.value = today;
+    }
+    if (dateOfRequestHidden) {
+        dateOfRequestHidden.value = today;
+    }
+    
+    // Initialize signature canvas
+    initSignatureCanvas();
+});
+
+// Signature Canvas Functionality
+let signatureCanvas, signatureCtx, isDrawing = false, hasSignature = false;
+
+function initSignatureCanvas() {
+    signatureCanvas = document.getElementById('signatureCanvas');
+    if (signatureCanvas) {
+        signatureCtx = signatureCanvas.getContext('2d');
+        signatureCtx.strokeStyle = '#000000';
+        signatureCtx.lineWidth = 2;
+        signatureCtx.lineCap = 'round';
+        
+        // Mouse events
+        signatureCanvas.addEventListener('mousedown', startDrawing);
+        signatureCanvas.addEventListener('mousemove', draw);
+        signatureCanvas.addEventListener('mouseup', stopDrawing);
+        signatureCanvas.addEventListener('mouseout', stopDrawing);
+        
+        // Touch events for mobile
+        signatureCanvas.addEventListener('touchstart', handleTouch);
+        signatureCanvas.addEventListener('touchmove', handleTouch);
+        signatureCanvas.addEventListener('touchend', stopDrawing);
+    }
+}
+
+function startDrawing(e) {
+    isDrawing = true;
+    hasSignature = true;
+    const rect = signatureCanvas.getBoundingClientRect();
+    const scaleX = signatureCanvas.width / rect.width;
+    const scaleY = signatureCanvas.height / rect.height;
+    signatureCtx.beginPath();
+    signatureCtx.moveTo((e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY);
+}
+
+function draw(e) {
+    if (!isDrawing) return;
+    const rect = signatureCanvas.getBoundingClientRect();
+    const scaleX = signatureCanvas.width / rect.width;
+    const scaleY = signatureCanvas.height / rect.height;
+    signatureCtx.lineTo((e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY);
+    signatureCtx.stroke();
+}
+
+function handleTouch(e) {
+    e.preventDefault();
+    hasSignature = true;
+    const touch = e.touches[0];
+    const rect = signatureCanvas.getBoundingClientRect();
+    const scaleX = signatureCanvas.width / rect.width;
+    const scaleY = signatureCanvas.height / rect.height;
+    if (e.type === 'touchstart') {
+        isDrawing = true;
+        signatureCtx.beginPath();
+        signatureCtx.moveTo((touch.clientX - rect.left) * scaleX, (touch.clientY - rect.top) * scaleY);
+    } else if (isDrawing) {
+        signatureCtx.lineTo((touch.clientX - rect.left) * scaleX, (touch.clientY - rect.top) * scaleY);
+        signatureCtx.stroke();
+    }
+}
+
+function stopDrawing() {
+    if (isDrawing) {
+        isDrawing = false;
+        saveSignature();
+    }
+}
+
+function saveSignature() {
+    if (signatureCanvas && document.getElementById('signatureData')) {
+        document.getElementById('signatureData').value = signatureCanvas.toDataURL('image/png');
+    }
+}
+
+function validateSignatureBeforeSubmit(event) {
+    saveSignature();
+    const signatureData = document.getElementById('signatureData').value;
+    const warning = document.getElementById('signature_warning');
+    if (!hasSignature) {
+        if (warning) warning.style.display = 'block';
+        event.preventDefault();
+        return false;
+    }
+    if (warning) warning.style.display = 'none';
+    return true;
+}
+
+function clearSignature() {
+    if (signatureCanvas && signatureCtx) {
+        signatureCtx.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+        document.getElementById('signatureData').value = '';
+        hasSignature = false;
+    }
+}
+</script>
+{% endblock %}
