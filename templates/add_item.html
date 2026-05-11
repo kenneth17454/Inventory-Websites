@@ -125,7 +125,44 @@ document.getElementById('item_type').addEventListener('input', function() {
     // If not in either list, user can manually type
 });
 
-// Also handle change event for dropdown selection
+// Item types that require unique identifiers (max quantity = 1)
+const uniqueIdentifierTypes = ['Laptop', 'System Unit', 'Computer (Desktop)'];
+
+function updateQuantityRestriction() {
+    const itemType = document.getElementById('item_type').value.trim();
+    const quantityField = document.getElementById('quantity');
+    
+    if (uniqueIdentifierTypes.includes(itemType)) {
+        // Lock quantity to 1 for unique identifier types
+        quantityField.value = 1;
+        quantityField.setAttribute('readonly', 'readonly');
+        quantityField.style.background = '#0d1b2a';
+        quantityField.style.cursor = 'not-allowed';
+        quantityField.title = `${itemType} requires unique identifier - Quantity locked to 1`;
+    } else {
+        // Allow editing for other types
+        quantityField.removeAttribute('readonly');
+        quantityField.style.background = '#1a2b4b';
+        quantityField.style.cursor = 'text';
+        quantityField.title = '';
+    }
+}
+
+// Handle item type input (manual typing)
+document.getElementById('item_type').addEventListener('input', function() {
+    const itemType = this.value.trim();
+    const allocationField = document.getElementById('allocation');
+    
+    if (hardwareItems.includes(itemType)) {
+        allocationField.value = 'hardware';
+    } else if (softwareItems.includes(itemType)) {
+        allocationField.value = 'software';
+    }
+    
+    updateQuantityRestriction();
+});
+
+// Handle change event for dropdown selection
 document.getElementById('item_type').addEventListener('change', function() {
     const itemType = this.value.trim();
     const allocationField = document.getElementById('allocation');
@@ -135,6 +172,8 @@ document.getElementById('item_type').addEventListener('change', function() {
     } else if (softwareItems.includes(itemType)) {
         allocationField.value = 'software';
     }
+    
+    updateQuantityRestriction();
 });
 </script>
 {% endblock %}

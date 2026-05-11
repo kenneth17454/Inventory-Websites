@@ -1,0 +1,497 @@
+{% extends "base.html" %}
+ 
+{% block title %}My Pending Requests - Actutek Inventory System{% endblock %}
+ 
+{% block page_title %}My Pending Requests{% endblock %}
+ 
+{% block content %}
+<div class="content-card">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <i class="fas fa-clock" style="color: #4a90e2; font-size: 1.5rem;"></i>
+            <h3 style="color: white; margin: 0;">Requests Awaiting Approval</h3>
+        </div>
+        {% if pending_requests %}
+        <button type="button" class="btn-cancel cancel-btn" data-request-id="{{ pending_requests[0].id }}" data-item-name="{{ pending_requests[0].item_name }}" style="padding: 6px 12px; font-size: 0.8rem; border-radius: 4px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; cursor: pointer; transition: all 0.3s ease;">
+             Terminate Request
+        </button>
+        {% endif %}
+    </div>
+ 
+    {% if pending_requests %}
+    <div style="overflow-x: auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Request ID</th>
+                    <th>User</th>
+                    <th>Item Name</th>
+                    <th>Item Type</th>
+                    <th>Quantity</th>
+                    <th>Status</th>
+                    <th>Date of Request</th>
+                    <th>Expected Return</th>
+                    <th>Originating Dept</th>
+                    <th>Receiving Dept</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for request in pending_requests %}
+                <tr>
+                    <td>#{{ request.id }}</td>
+                    <td>{{ request.user_name }} (ID: {{ request.user_id }})</td>
+                    <td>{{ request.item_name }}</td>
+                    <td>{{ request.item_type }}</td>
+                    <td>{{ request.quantity }}</td>
+                    <td>{{ request.status }}</td>
+                    <td>{{ request.date_of_request.strftime('%Y-%m-%d') if request.date_of_request else 'N/A' }}</td>
+                    <td>{{ request.expected_return_date.strftime('%Y-%m-%d') if request.expected_return_date else 'N/A' }}</td>
+                    <td>{{ request.originating_dept or 'N/A' }}</td>
+                    <td>{{ request.receiving_dept or 'N/A' }}</td>
+                </tr>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 40px 20px;">
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; border: 2px solid rgba(74, 144, 226, 0.3);">
+            <svg style="width: 28px; height: 28px; color: #4a90e2;" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+            </svg>
+        </div>
+        <h4 style="color: white; margin: 0 0 10px 0;">No Pending Requests</h4>
+        <p style="color: #b8c7e0; margin: 0;">You don't have any requests awaiting approval at the moment.</p>
+    </div>
+    {% endif %}
+</div>
+ 
+{% if borrowed_items %}
+<div class="content-card" style="margin-top: 30px;">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+        <div style="background: rgba(74, 144, 226, 0.2); color: #4a90e2; padding: 10px; border-radius: 8px;">
+            <i class="fas fa-hand-holding" style="font-size: 1.3rem;"></i>
+        </div>
+        <div>
+            <h3 style="color: white; margin: 0;">My Borrowed Items</h3>
+            <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 0.85rem;">Approved items currently in your possession</p>
+        </div>
+        <span style="margin-left: auto; background: rgba(255,255,255,0.05); color: #e2e8f0; padding: 5px 12px; border-radius: 15px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.15);">{{ borrowed_items|length }} items</span>
+       <button type="button" id="returnToggleBtn" onclick="toggleReturnMode()" class="btn" style="padding: 6px 12px; font-size: 0.8rem; border-radius: 4px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; cursor: pointer; transition: all 0.3s ease;">
+
+             Return Items
+        </button>
+        <button type="button" id="submitReturnBtn" onclick="openBatchReturnModal()" class="btn" style="display: none; margin-left: 10px; padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.25); color: inherit; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+            <i class="fas fa-check"></i> Submit Return
+        </button>
+        <button type="button" id="cancelReturnBtn" onclick="toggleReturnMode()" class="btn" style="display: none; margin-left: 10px; padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: #9ca3af; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+            <i class="fas fa-times"></i> Cancel
+        </button>
+    </div>
+ 
+    <div style="overflow-x: auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th class="return-checkbox-col" style="display: none; width: 40px;">
+                        <input type="checkbox" id="selectAllCheckbox" onclick="toggleSelectAll()" style="cursor: pointer;">
+                    </th>
+                    <th>Item</th>
+                    <th>Type</th>
+                    <th>Qty</th>
+                    <th>Borrowed Date</th>
+                    <th>Expected Return</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in borrowed_items %}
+                <tr {% if item.item_status == 'Late' %}style="background: rgba(74, 144, 226, 0.05);"{% endif %} data-item-id="{{ item.id }}" data-item-name="{{ item.item_name }}" data-item-type="{{ item.item_type }}" data-quantity="{{ item.quantity }}" data-originating-dept="{{ item.originating_dept or 'N/A' }}">
+                    <td class="return-checkbox-col" style="display: none;">
+                        <input type="checkbox" class="return-checkbox" value="{{ item.id }}" data-quantity="{{ item.quantity }}" style="cursor: pointer;">
+                    </td>
+                    <td style="font-weight: 500;">{{ item.item_name }}</td>
+                    <td>{{ item.item_type }}</td>
+                    <td style="font-weight: 600;">{{ item.quantity }}</td>
+                    <td>{{ item.date_of_request.strftime('%Y-%m-%d') if item.date_of_request else 'N/A' }}</td>
+                    <td>{{ item.expected_return_date.strftime('%Y-%m-%d') if item.expected_return_date else 'N/A' }}</td>
+                    <td>{{ 'Overdue' if item.item_status == 'Late' else 'Active' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+ 
+    {% if borrowed_items|selectattr('item_status', 'equalto', 'Late')|list|length > 0 %}
+    <div style="margin-top: 15px; padding: 12px; background: rgba(128, 128, 128, 0.1); border: 1px solid rgba(128, 128, 128, 0.3); border-radius: 8px;">
+        <p style="color: inherit; margin: 0; font-size: 0.85rem;">
+            <i class="fas fa-exclamation-triangle"></i>
+            <strong>Attention:</strong> You have {{ borrowed_items|selectattr('item_status', 'equalto', 'Late')|list|length }} overdue item(s). Please return them as soon as possible.
+        </p>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+ 
+{% if pending_return_requests %}
+<div class="content-card" style="margin-top: 30px;">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+        <div style="background: rgba(74, 144, 226, 0.2); color: #4a90e2; padding: 10px; border-radius: 8px;">
+            <i class="fas fa-undo" style="font-size: 1.3rem;"></i>
+        </div>
+        <div>
+            <h3 style="color: white; margin: 0;">Return Pending Approval</h3>
+            <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 0.85rem;">Return requests awaiting admin approval</p>
+        </div>
+        <span style="margin-left: auto; background: rgba(255,255,255,0.05); color: #e2e8f0; padding: 5px 12px; border-radius: 15px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.15);">2 items</span>
+    </div>
+    <div style="overflow-x: auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Request ID</th>
+                    <th>Item Name</th>
+                    <th>Item Type</th>
+                    <th>Quantity</th>
+                    <th>Status</th>
+                    <th>Date of Request</th>
+                    <th>Expected Return</th>
+                    <th>Originating Dept</th>
+                    <th>Receiving Dept</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for request in pending_return_requests %}
+                <tr>
+                    <td>#{{ request.id }}</td>
+                    <td>{{ request.item_name }}</td>
+                    <td>{{ request.item_type }}</td>
+                    <td>{{ request.quantity }}</td>
+                    <td>{{ request.status }}</td>
+                    <td>{{ request.date_of_request.strftime('%Y-%m-%d') if request.date_of_request else 'N/A' }}</td>
+                    <td>{{ request.expected_return_date.strftime('%Y-%m-%d') if request.expected_return_date else 'N/A' }}</td>
+                    <td>{{ request.originating_dept or 'N/A' }}</td>
+                    <td>{{ request.receiving_dept or 'N/A' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="content-card" style="margin-top: 30px;">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+        <div style="background: rgba(74, 144, 226, 0.2); color: #4a90e2; padding: 10px; border-radius: 8px;">
+            <i class="fas fa-undo" style="font-size: 1.3rem;"></i>
+        </div>
+        <div>
+            <h3 style="color: white; margin: 0;">Return Pending Approval</h3>
+            <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 0.85rem;">Return requests awaiting admin approval</p>
+        </div>
+        <span style="margin-left: auto; background: rgba(107, 114, 128, 0.3); color: white; padding: 5px 12px; border-radius: 15px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.2);">0 items</span>
+    </div>
+    <div style="text-align: center; padding: 40px 20px;">
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; border: 2px solid rgba(74, 144, 226, 0.3);">
+            <i class="fas fa-undo" style="color: #4a90e2; font-size: 24px;"></i>
+        </div>
+        <h4 style="color: white; margin: 0 0 10px 0;">No Return Requests</h4>
+        <p style="color: #b8c7e0; margin: 0;">You don't have any return requests awaiting approval at the moment.</p>
+    </div>
+</div>
+{% endif %}
+ 
+<div id="cancelModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center;">
+    <div style="background: #0d1b2a; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 30px; max-width: 400px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center; position: relative;">
+        <button onclick="closeCancelModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
+            <i class="fas fa-exclamation-triangle" style="color: #60a5fa; font-size: 28px;"></i>
+        </div>
+        <h3 style="color: white; margin: 0 0 15px 0;">Cancel Request</h3>
+        <p style="color: #b8c7e0; margin: 0 0 10px 0; font-size: 0.95rem;">Are you sure you want to cancel this request?</p>
+        <p id="cancelItemName" style="color: #60a5fa; margin: 0 0 25px 0; font-weight: 600; font-size: 1rem;"></p>
+        <p style="color: #94a3b8; margin: 0 0 25px 0; font-size: 0.85rem;">This action cannot be undone.</p>
+        <form id="cancelForm" method="POST" style="display: flex; gap: 15px; justify-content: center;">
+            <button type="button" onclick="closeCancelModal()" style="padding: 12px 24px; font-size: 0.95rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: white; cursor: pointer; transition: all 0.3s ease;">No</button>
+            <button type="submit" style="padding: 6px 12px; font-size: 0.8rem; border-radius: 4px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; cursor: pointer; transition: all 0.3s ease;">Yes</button>
+        </form>
+    </div>
+</div>
+ 
+<div id="batchReturnModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center;">
+    <div style="background: linear-gradient(135deg, #0d1b2a 0%, #1a2332 100%); border: 1px solid rgba(74, 144, 226, 0.2); border-radius: 16px; padding: 32px; max-width: 680px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(74, 144, 226, 0.1); position: relative; max-height: 85vh; overflow-y: auto;">
+        <button onclick="closeBatchReturnModal()" style="position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.1); border: none; color: #94a3b8; font-size: 24px; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.3s ease;">&times;</button>
+
+        <div style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid rgba(74, 144, 226, 0.2);">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+                <div style="background: rgba(74, 144, 226, 0.2); color: #4a90e2; padding: 12px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-undo" style="font-size: 1.2rem;"></i>
+                </div>
+                <h3 style="color: white; margin: 0; font-size: 1.3rem; font-weight: 600;">Confirm Return Request</h3>
+            </div>
+            <p style="color: #94a3b8; margin: 0; font-size: 0.9rem; line-height: 1.5;">Please review the items you want to return and submit your request.</p>
+        </div>
+ 
+        <form id="batchReturnForm" method="POST">
+ 
+             
+            <div style="border: 1px solid rgba(74, 144, 226, 0.2); border-radius: 12px; overflow: hidden; margin-bottom: 24px; background: rgba(15, 23, 42, 0.5);">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background: rgba(74, 144, 226, 0.1);">
+                            <th style="padding: 16px; text-align: left; color: #e2e8f0; font-size: 0.85rem; font-weight: 600; border-bottom: 1px solid rgba(74, 144, 226, 0.2);">
+                                <input type="checkbox" id="confirmSelectAll" onclick="toggleConfirmAll()" style="width: 18px; height: 18px; cursor: pointer; accent-color: #4a90e2;">
+                            </th>
+                            <th style="padding: 16px; text-align: left; color: #e2e8f0; font-size: 0.85rem; font-weight: 600; border-bottom: 1px solid rgba(74, 144, 226, 0.2);">Item Name</th>
+                            <th style="padding: 16px; text-align: left; color: #e2e8f0; font-size: 0.85rem; font-weight: 600; border-bottom: 1px solid rgba(74, 144, 226, 0.2);">Type</th>
+                            <th style="padding: 16px; text-align: left; color: #e2e8f0; font-size: 0.85rem; font-weight: 600; border-bottom: 1px solid rgba(74, 144, 226, 0.2);">Qty</th>
+                            <th style="padding: 16px; text-align: left; color: #e2e8f0; font-size: 0.85rem; font-weight: 600; border-bottom: 1px solid rgba(74, 144, 226, 0.2);">Qty to Return</th>
+                        </tr>
+                    </thead>
+                    <tbody id="confirmItemsTableBody">
+                        </tbody>
+                </table>
+            </div>
+ 
+            <div style="margin-bottom: 24px;">
+                <label style="display: block; color: #e2e8f0; font-size: 0.9rem; margin-bottom: 10px; font-weight: 500;">
+                    Return Notes <span style="color: #6b7280; font-weight: 400;">(Optional)</span>
+                </label>
+                <textarea name="return_notes" id="batchReturnNotes" rows="3"
+                    style="width: 100%; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(74, 144, 226, 0.3); border-radius: 8px; padding: 12px 16px; color: #e2e8f0; font-size: 0.9rem; resize: vertical; box-sizing: border-box; transition: all 0.3s ease;"
+                    placeholder="Add any notes about the condition of items..."></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 16px;">
+                <button type="button" onclick="closeBatchReturnModal()"
+                    style="padding: 12px 24px; font-size: 0.9rem; border-radius: 8px; background: rgba(107,114,128,0.3); border: 1px solid rgba(107,114,128,0.5); color: #e2e8f0; cursor: pointer; transition: all 0.3s ease; font-weight: 500;">
+                    Cancel
+                </button>
+                <button type="submit"
+                    style="padding: 6px 12px; font-size: 0.8rem; border-radius: 4px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; cursor: pointer; transition: all 0.3s ease;"><i class="fas fa-check"></i> Submit Return
+                </button>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="warningModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center;">
+    <div style="background: #0d1b2a; border: 1px solid rgba(0, 0, 0, 0.5); border-radius: 12px; padding: 30px; max-width: 400px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center; position: relative;">
+        <button onclick="closeWarningModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 24px; cursor: pointer;">&times;</button>
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.15); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 2px solid rgba(74, 144, 226, 0.3);">
+            <i class="fas fa-exclamation-triangle" style="font-size: 28px; color: #4a90e2;"></i>
+        </div>
+        
+        <h3 style="color: white; margin: 0 0 10px 0; font-size: 1.25rem;">No Items Selected</h3>
+        <p style="color: #b8c7e0; margin: 0 0 25px 0; font-size: 0.95rem;">Please select at least one item to return.</p>
+        
+        <button onclick="closeWarningModal()" style="padding: 10px 30px; font-size: 0.95rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: #4a90e2; cursor: pointer; transition: all 0.3s ease; font-weight: 600;">
+            OK
+        </button>
+    </div>
+</div>
+
+<div id="successModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center;">
+    <div style="background: #0d1b2a; border: 1px solid rgba(0, 0, 0, 0.5); border-radius: 12px; padding: 30px; max-width: 400px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center; position: relative;">
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.15); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 2px solid rgba(74, 144, 226, 0.3);">
+            <svg style="width: 30px; height: 30px; color: #4a90e2;" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+            </svg>
+        </div>
+        
+        <h3 style="color: white; margin: 0 0 10px 0; font-size: 1.25rem;">Success!</h3>
+        <p style="color: #b8c7e0; margin: 0 0 25px 0; font-size: 0.95rem;">Return request(s) submitted successfully.</p>
+        
+        <button onclick="window.location.reload();" style="padding: 10px 30px; font-size: 0.95rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: #4a90e2; cursor: pointer; transition: all 0.3s ease; font-weight: 600;">
+            OK
+        </button>
+    </div>
+</div>
+ 
+<style>
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+ 
+.data-table th {
+    background: rgba(0,0,0,0.03);
+    padding: 12px 15px;
+    text-align: left;
+    color: inherit;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(0,0,0,0.08);
+}
+ 
+.data-table td {
+    padding: 15px;
+    border-bottom: 1px solid rgba(0,0,0,0.05);
+    color: inherit;
+}
+ 
+.data-table tr:hover {
+    background: rgba(255,255,255,0.02);
+}
+ 
+.btn-cancel:hover {
+    background: rgba(74, 144, 226, 0.4) !important;
+    border-color: rgba(74, 144, 226, 0.7) !important;
+}
+ 
+.return-mode-active tr { cursor: pointer; }
+.return-mode-active tr:hover { background: rgba(255, 255, 255, 0.03) !important; }
+ 
+.return-checkbox-col { text-align: center; }
+.return-checkbox { width: 18px; height: 18px; accent-color: #60a5fa; }
+</style>
+ 
+<script>
+function openCancelModal(requestId, itemName) {
+    document.getElementById('cancelItemName').textContent = 'Request #' + requestId + ' - ' + itemName;
+    document.getElementById('cancelForm').action = '/cancel_request/' + requestId;
+    document.getElementById('cancelModal').style.display = 'flex';
+}
+
+// Add event listener for Cancel buttons
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.cancel-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const requestId = this.getAttribute('data-request-id');
+            const itemName = this.getAttribute('data-item-name');
+            openCancelModal(requestId, itemName);
+        });
+    });
+});
+ 
+function closeCancelModal() {
+    document.getElementById('cancelModal').style.display = 'none';
+}
+ 
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        closeCancelModal();
+        closeBatchReturnModal();
+    }
+});
+ 
+// Return mode
+let returnModeActive = false;
+ 
+function toggleReturnMode() {
+    openBatchReturnModal();
+}
+
+function toggleSelectAll() {
+    const checked = document.getElementById('selectAllCheckbox').checked;
+    document.querySelectorAll('.return-checkbox').forEach(cb => cb.checked = checked);
+}
+
+function openBatchReturnModal() {
+    const allRows = document.querySelectorAll('.data-table tbody tr');
+
+    if (allRows.length === 0) {
+        alert('No items available to return.');
+        return;
+    }
+
+    const tbody = document.getElementById('confirmItemsTableBody');
+    tbody.innerHTML = '';
+    document.getElementById('confirmSelectAll').checked = true;
+
+    allRows.forEach((row) => {
+        const itemId = row.dataset.itemId;
+        const itemName = row.dataset.itemName;
+        const itemType = row.dataset.itemType;
+        const maxQty = parseInt(row.dataset.quantity);
+
+        if (!itemId) return;
+
+        const tr = document.createElement('tr');
+        tr.style.borderTop = '1px solid rgba(255,255,255,0.05)';
+        tr.innerHTML = `
+            <td style="padding: 12px 14px; text-align: center;">
+                <input type="checkbox" class="confirm-checkbox" value="${itemId}" checked
+                    style="width: 16px; height: 16px; cursor: pointer; accent-color: #60a5fa;"
+                    onchange="syncConfirmSelectAll()">
+            </td>
+            <td style="padding: 12px 14px; color: #f1f5f9; font-weight: 500;">${itemName}</td>
+            <td style="padding: 12px 14px; color: #94a3b8;">${itemType}</td>
+            <td style="padding: 12px 14px; color: #94a3b8;">${maxQty}</td>
+            <td style="padding: 12px 14px;">
+                <input type="number" name="return_quantity_${itemId}" min="1" max="${maxQty}" value="${maxQty}"
+                    style="width: 75px; background: #0f1720; border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; padding: 5px 8px; color: white; font-size: 0.85rem;">
+                <input type="hidden" class="confirm-item-id" data-id="${itemId}" value="${itemId}">
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    document.getElementById('batchReturnModal').style.display = 'flex';
+}
+ 
+function toggleConfirmAll() {
+    const checked = document.getElementById('confirmSelectAll').checked;
+    document.querySelectorAll('.confirm-checkbox').forEach(cb => cb.checked = checked);
+}
+ 
+function syncConfirmSelectAll() {
+    const all = document.querySelectorAll('.confirm-checkbox');
+    const allChecked = Array.from(all).every(cb => cb.checked);
+    document.getElementById('confirmSelectAll').checked = allChecked;
+}
+ 
+function closeBatchReturnModal() {
+    document.getElementById('batchReturnModal').style.display = 'none';
+}
+
+function openWarningModal() {
+    document.getElementById('warningModal').style.display = 'flex';
+}
+
+function closeWarningModal() {
+    document.getElementById('warningModal').style.display = 'none';
+}
+ 
+document.getElementById('batchReturnForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+ 
+    const checkedBoxes = document.querySelectorAll('.confirm-checkbox:checked');
+    if (checkedBoxes.length === 0) {
+        openWarningModal();
+        return;
+    }
+ 
+    const notes = document.getElementById('batchReturnNotes').value;
+    const formData = new FormData(this);
+ 
+    const promises = Array.from(checkedBoxes).map(cb => {
+        const itemId = cb.value;
+        const quantity = formData.get(`return_quantity_${itemId}`);
+        return fetch(`/return_request/${itemId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `return_quantity=${encodeURIComponent(quantity)}&return_notes=${encodeURIComponent(notes)}`
+        });
+    });
+ 
+    Promise.all(promises)
+        .then(responses => {
+            if (responses.every(r => r.ok)) {
+                closeBatchReturnModal();
+                document.getElementById('successModal').style.display = 'flex';
+            } else {
+                alert('Some return requests failed. Please try again.');
+            }
+        })
+        .catch(() => alert('An error occurred while submitting return requests.'));
+});
+ 
+window.onclick = function(event) {
+    if (event.target === document.getElementById('cancelModal')) closeCancelModal();
+    if (event.target === document.getElementById('batchReturnModal')) closeBatchReturnModal();
+    if (event.target === document.getElementById('successModal')) window.location.reload();
+}
+</script>
+{% endblock %}

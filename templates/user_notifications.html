@@ -1,0 +1,455 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications - Actutek Inventory System{% endblock %}
+
+{% block page_title %}My Notifications{% endblock %}
+
+{% block content %}
+<div class="content-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            {% if notifications %}
+            <label id="selectAllLabel" style="display: none; align-items: center; gap: 6px; color: #9ca3af; font-size: 0.9rem; cursor: pointer;">
+                <input type="checkbox" id="selectAllCheckbox" onclick="toggleSelectAll()" style="width: 18px; height: 18px; cursor: pointer; accent-color: #ef4444;">
+                Select All
+            </label>
+            {% endif %}
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span id="pageUnreadBadge" style="display: {% if unread_count > 0 %}inline{% else %}none{% endif %}; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.9rem; font-weight: bold;">{{ unread_count }} unread</span>
+            {% if notifications %}
+            <button type="button" id="deleteToggleBtn" onclick="openDeleteModal()" class="btn" style="padding: 8px 12px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid  rgba(74, 144, 226, 0.5); color: #b8c7e0; display: inline-flex; align-items: center; transition: all 0.3s ease; cursor: pointer;" title="Delete notifications">
+                <svg style="width: 18px; height: 18px;" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                </svg>
+            </button>
+            <button type="button" id="deleteSelectedBtn" onclick="deleteSelected()" class="btn" style="display: none; padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <svg style="width: 16px; height: 16px;" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                </svg>
+                Delete Selected
+            </button>
+            <button type="button" id="cancelDeleteBtn" onclick="toggleDeleteMode()" class="btn" style="display: none; padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: #9ca3af; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+                <svg style="width: 16px; height: 16px;" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                </svg>
+                Cancel
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    
+    {% if notifications %}
+    <div style="max-height: 600px; overflow-y: auto;">
+        {% for notification in notifications %}
+        <div class="notification-item {% if not notification.is_read %}unread{% endif %}" 
+             data-notification-id="{{ notification.id }}"
+             style="padding: 15px; margin-bottom: 12px; border-radius: 8px; background: {% if notification.is_read %}rgba(255,255,255,0.03){% else %}rgba(74, 144, 226, 0.1){% endif %}; border: 1px solid {% if notification.is_read %}rgba(255,255,255,0.1){% else %}rgba(74, 144, 226, 0.3){% endif %}; cursor: pointer; transition: all 0.3s ease;"
+             onclick="if(!deleteModeActive) markAsRead({{ notification.id }}, this)">
+            <div style="display: flex; justify-content: space-between; align-items: start;">
+                <div style="display: flex; align-items: flex-start; gap: 12px; flex: 1;">
+                    <input type="checkbox" class="delete-checkbox" value="{{ notification.id }}" style="display: none; margin-top: 4px; cursor: pointer; width: 18px; height: 18px; accent-color: #ef4444;">
+                    <div style="flex: 1;">
+                        <p style="margin: 0 0 8px 0; font-weight: 600; color: {% if notification.type == 'success' %}#ffffff{% elif notification.type == 'error' %}#ffffff{% else %}#ffffff{% endif %}; font-size: 1rem;">
+                            {% if notification.type == 'success' %}{% elif notification.type == 'error' %}{% else %}{% endif %}
+                            {{ notification.title }}
+                        </p>
+                        <p style="margin: 0 0 8px 0; color: #b8c7e0; font-size: 0.95rem; line-height: 1.5;">{{ notification.message }}</p>
+                        <p style="margin: 0; color: #6b7280; font-size: 0.8rem;">
+                            <i class="fas fa-clock" style="margin-right: 5px;"></i>{{ notification.created_at.strftime('%Y-%m-%d %H:%M') }}
+                        </p>
+                    </div>
+                </div>
+                            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 40px; color: #6b7280;">
+        <i class="fas fa-bell-slash" style="font-size: 3rem; margin-bottom: 15px; opacity: 0.5;"></i>
+        <p style="font-size: 1.1rem;">No notifications yet</p>
+        <p style="font-size: 0.9rem;">When an admin approves or rejects your request, you'll see it here.</p>
+    </div>
+    {% endif %}
+</div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteConfirmModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center;">
+    <div style="background: #0d1b2a; border: 1px solid rgba(74, 144, 226, 0.3); border-radius: 12px; padding: 30px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center; position: relative;">
+        <button onclick="closeDeleteModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 24px; cursor: pointer;">&times;</button>
+        
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 2px solid rgba(74, 144, 226, 0.5);">
+            <i class="fas fa-trash" style="font-size: 28px; color: #b8c7e0;"></i>
+        </div>
+        
+        <h3 style="color: white; margin: 0 0 10px 0; font-size: 1.25rem;">Delete Notifications</h3>
+        <p style="color: #b8c7e0; margin: 0 0 20px 0; font-size: 0.95rem;">Select the notifications you want to delete permanently.</p>
+        
+                
+        <!-- Notifications List -->
+        <div style="max-height: 300px; overflow-y: auto; margin-bottom: 20px; text-align: left;">
+            {% for notification in notifications %}
+            <div class="modal-notification-item" data-notification-id="{{ notification.id }}" 
+                 style="padding: 12px; margin-bottom: 8px; border-radius: 6px; background: {% if notification.is_read %}rgba(255,255,255,0.03){% else %}rgba(74, 144, 226, 0.1){% endif %}; border: 1px solid {% if notification.is_read %}rgba(255,255,255,0.1){% else %}rgba(74, 144, 226, 0.3){% endif %}; cursor: pointer; transition: all 0.3s ease;">
+                <div style="display: flex; align-items: flex-start; gap: 12px;">
+                    <input type="checkbox" class="modal-delete-checkbox" value="{{ notification.id }}" 
+                           style="margin-top: 4px; cursor: pointer; width: 18px; height: 18px; accent-color: #4a90e2;">
+                    <div style="flex: 1;">
+                        <p style="margin: 0 0 6px 0; font-weight: 600; color: #ffffff; font-size: 0.9rem;">
+                            {{ notification.title }}
+                        </p>
+                        <p style="margin: 0 0 6px 0; color: #b8c7e0; font-size: 0.85rem; line-height: 1.4;">
+                            {{ notification.message|truncate(100) }}
+                        </p>
+                        <p style="margin: 0; color: #6b7280; font-size: 0.75rem;">
+                            <i class="fas fa-clock" style="margin-right: 4px;"></i>{{ notification.created_at.strftime('%Y-%m-%d %H:%M') }}
+                        </p>
+                    </div>
+                                    </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Warning Message -->
+        <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 20px; padding: 15px; background: rgba(74, 144, 226, 0.1); border: 1px solid rgba(74, 144, 226, 0.3); border-radius: 8px;">
+            <p style="color: #4a90e2; font-size: 0.9rem; margin: 0;">
+                <i class="fas fa-exclamation-triangle" style="margin-right: 8px;"></i>
+                This action cannot be undone
+            </p>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div style="display: flex; gap: 15px; justify-content: center;">
+            <button type="button" onclick="closeDeleteModal()" 
+                    style="padding: 12px 24px; font-size: 0.9rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: white; cursor: pointer; transition: all 0.3s ease;">
+                Cancel
+            </button>
+            <button type="button" id="confirmDeleteBtn" onclick="confirmModalDelete()"
+                    style="padding: 12px 24px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; cursor: pointer; transition: all 0.3s ease;">
+                <i class="fas fa-trash" style="margin-right: 6px;"></i>Delete Selected
+            </button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Global helper to update all notification badges across the app
+function updateNotificationBadges(count) {
+    // Update page-level unread badge
+    const pageBadge = document.getElementById('pageUnreadBadge');
+    if (pageBadge) {
+        if (count > 0) {
+            pageBadge.textContent = count + ' unread';
+            pageBadge.style.display = 'inline';
+        } else {
+            pageBadge.style.display = 'none';
+            pageBadge.textContent = '0 unread';
+        }
+    }
+    
+    // Update sidebar notification badge
+    const sidebarBadge = document.getElementById('sidebarNotificationBadge');
+    if (sidebarBadge) {
+        if (count > 0) {
+            sidebarBadge.textContent = count;
+            sidebarBadge.style.display = 'inline-block';
+        } else {
+            sidebarBadge.style.display = 'none';
+            sidebarBadge.textContent = '';
+        }
+    }
+}
+
+function markAsRead(notificationId, element) {
+    // Prevent double-clicks while processing
+    if (element.dataset.reading === 'true') return;
+    element.dataset.reading = 'true';
+    
+    // Store original styles for potential revert
+    const originalBackground = element.style.background;
+    const originalBorder = element.style.border;
+    const wasUnread = element.classList.contains('unread');
+    
+    // Optimistic UI update - immediately show as read
+    if (wasUnread) {
+        element.style.background = 'rgba(255,255,255,0.03)';
+        element.style.border = '1px solid rgba(255,255,255,0.1)';
+        element.classList.remove('unread');
+        
+        // Remove any unread dot indicator
+        const dot = element.querySelector('span[style*="border-radius: 50%"]');
+        if (dot) {
+            dot.dataset.removed = 'true';
+            dot.style.display = 'none';
+        }
+    }
+    
+    fetch(`/mark_notification_read/${notificationId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => {
+        if (!response.ok) throw new Error('Network response was not ok');
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            // Use server's unread count to update all badges consistently
+            updateNotificationBadges(data.unread_count);
+        } else {
+            // API returned success: false - revert optimistic update
+            throw new Error(data.error || 'Failed to mark as read');
+        }
+    })
+    .catch(error => {
+        console.error('Error marking notification as read:', error);
+        
+        // Revert optimistic UI changes
+        if (wasUnread) {
+            element.style.background = originalBackground;
+            element.style.border = originalBorder;
+            element.classList.add('unread');
+            
+            // Restore unread dot
+            const dot = element.querySelector('span[data-removed="true"]');
+            if (dot) {
+                dot.style.display = '';
+                delete dot.dataset.removed;
+            }
+        }
+        
+        // Show brief error feedback
+        const originalTitleColor = element.querySelector('p').style.color;
+        const titleEl = element.querySelector('p');
+        if (titleEl) {
+            titleEl.style.color = '#ef4444';
+            setTimeout(() => {
+                titleEl.style.color = originalTitleColor || '#ffffff';
+            }, 1500);
+        }
+    })
+    .finally(() => {
+        delete element.dataset.reading;
+    });
+}
+
+let deleteModeActive = false;
+
+// Modal Functions
+function openDeleteModal() {
+    document.getElementById('deleteConfirmModal').style.display = 'flex';
+    // Clear all modal checkboxes
+    document.querySelectorAll('.modal-delete-checkbox').forEach(cb => cb.checked = false);
+}
+
+function closeDeleteModal() {
+    document.getElementById('deleteConfirmModal').style.display = 'none';
+}
+
+function confirmModalDelete() {
+    const selectedCheckboxes = document.querySelectorAll('.modal-delete-checkbox:checked');
+    
+    if (selectedCheckboxes.length === 0) {
+        return;
+    }
+    
+    const notificationIds = Array.from(selectedCheckboxes).map(cb => cb.value);
+    
+    // Use the same delete logic as the original function
+    deleteNotifications(notificationIds);
+}
+
+function deleteNotifications(notificationIds) {
+    // Delete each selected notification
+    const promises = notificationIds.map(id => 
+        fetch(`/delete_notification/${id}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+    );
+    
+    Promise.all(promises)
+        .then(responses => Promise.all(responses.map(r => r.json())))
+        .then(results => {
+            const allSuccess = results.every(r => r.success);
+            if (allSuccess) {
+                // Close modal first
+                closeDeleteModal();
+                
+                // Remove notifications from main view
+                notificationIds.forEach(id => {
+                    const element = document.querySelector(`.notification-item[data-notification-id="${id}"]`);
+                    if (element) {
+                        element.style.transition = 'all 0.3s ease';
+                        element.style.opacity = '0';
+                        element.style.transform = 'translateX(-20px)';
+                        setTimeout(() => element.remove(), 300);
+                    }
+                });
+                
+                setTimeout(() => {
+                    // Check if no notifications left
+                    const remainingNotifications = document.querySelectorAll('.notification-item');
+                    if (remainingNotifications.length === 0) {
+                        showNoNotificationsMessage();
+                    }
+                    
+                    // Update unread count
+                    updateUnreadCount();
+                }, 300);
+            } else {
+                alert('Some notifications could not be deleted. Please try again.');
+            }
+        })
+        .catch(error => console.error('Error deleting notifications:', error));
+}
+
+function updateUnreadCount() {
+    // Count remaining unread notifications
+    const remainingUnread = document.querySelectorAll('.notification-item.unread').length;
+    
+    // Use the global helper to update all badges consistently
+    updateNotificationBadges(remainingUnread);
+}
+
+// Add event listeners for modal
+document.addEventListener('DOMContentLoaded', function() {
+    // Close modal on Escape key
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            closeDeleteModal();
+        }
+    });
+    
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+        const modal = document.getElementById('deleteConfirmModal');
+        if (event.target === modal) {
+            closeDeleteModal();
+        }
+    };
+});
+
+function toggleDeleteMode() {
+    deleteModeActive = !deleteModeActive;
+    const checkboxes = document.querySelectorAll('.delete-checkbox');
+    const deleteToggleBtn = document.getElementById('deleteToggleBtn');
+    const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+    const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+    const selectAllLabel = document.getElementById('selectAllLabel');
+    const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+    
+    if (deleteModeActive) {
+        // Show checkboxes
+        checkboxes.forEach(cb => cb.style.display = 'inline-block');
+        deleteToggleBtn.style.display = 'none';
+        deleteSelectedBtn.style.display = 'inline-flex';
+        cancelDeleteBtn.style.display = 'inline-flex';
+        selectAllLabel.style.display = 'inline-flex';
+    } else {
+        // Hide checkboxes
+        checkboxes.forEach(cb => {
+            cb.style.display = 'none';
+            cb.checked = false;
+        });
+        deleteToggleBtn.style.display = 'inline-flex';
+        deleteSelectedBtn.style.display = 'none';
+        cancelDeleteBtn.style.display = 'none';
+        selectAllLabel.style.display = 'none';
+        selectAllCheckbox.checked = false;
+    }
+}
+
+function toggleSelectAll() {
+    const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+    const checkboxes = document.querySelectorAll('.delete-checkbox');
+    checkboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+}
+
+function deleteSelected() {
+    const selectedCheckboxes = document.querySelectorAll('.delete-checkbox:checked');
+    
+    if (selectedCheckboxes.length === 0) {
+        alert('Please select at least one notification to delete.');
+        return;
+    }
+    
+    if (!confirm(`Are you sure you want to delete ${selectedCheckboxes.length} notification(s)?`)) {
+        return;
+    }
+    
+    const notificationIds = Array.from(selectedCheckboxes).map(cb => cb.value);
+    
+    // Delete each selected notification
+    const promises = notificationIds.map(id => 
+        fetch(`/delete_notification/${id}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+    );
+    
+    Promise.all(promises)
+        .then(responses => Promise.all(responses.map(r => r.json())))
+        .then(results => {
+            const allSuccess = results.every(r => r.success);
+            if (allSuccess) {
+                // Fade out and remove selected notifications
+                selectedCheckboxes.forEach(cb => {
+                    const element = cb.closest('.notification-item');
+                    element.style.transition = 'all 0.3s ease';
+                    element.style.opacity = '0';
+                    element.style.transform = 'translateX(-20px)';
+                    setTimeout(() => element.remove(), 300);
+                });
+                
+                setTimeout(() => {
+                    // Exit delete mode
+                    toggleDeleteMode();
+                    
+                    // Check if no notifications left
+                    const remainingNotifications = document.querySelectorAll('.notification-item');
+                    if (remainingNotifications.length === 0) {
+                        showNoNotificationsMessage();
+                    }
+                }, 300);
+            } else {
+                alert('Some notifications could not be deleted. Please try again.');
+            }
+        })
+        .catch(error => console.error('Error deleting notifications:', error));
+}
+
+function showNoNotificationsMessage() {
+    const container = document.querySelector('.content-card > div:last-child');
+    container.innerHTML = `
+        <div style="text-align: center; padding: 40px; color: #6b7280;">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" style="margin-bottom: 10px; opacity: 0.7;">
+                <path d="M12 2C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10 10-4.477 10-10S17.523 2 12 2zm0 2c-1.1 0-2-.9-2-2s-.9-2-2-.9 0-2 .9-2 2h.01z"/>
+                <path d="M12 16l-6-6-6 6" stroke="#4a90e2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <p style="font-size: 1.1rem;">No notifications yet</p>
+            <p style="font-size: 0.9rem;">When an admin approves or rejects your request, you'll see it here.</p>
+        </div>
+    `;
+    
+    // Hide delete controls when no notifications
+    document.getElementById('selectAllLabel').style.display = 'none';
+    document.getElementById('deleteToggleBtn').style.display = 'none';
+    document.getElementById('deleteSelectedBtn').style.display = 'none';
+    document.getElementById('cancelDeleteBtn').style.display = 'none';
+    
+    // Update unread badges to zero
+    updateNotificationBadges(0);
+}
+</script>
+{% endblock %}

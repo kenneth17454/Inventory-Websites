@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Actutek Inventory System{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=2.0">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/light-mode.css') }}?v=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.css') }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -26,6 +27,32 @@
                     Dashboard
                 </a>
             </li>
+            {% if session.role != 'admin' %}
+            <li class="nav-item">
+                <a href="{{ url_for('new_request') }}" class="nav-link {% if request.endpoint == 'new_request' %}active{% endif %}">
+                    <span class="nav-icon"><i class="fas fa-plus-circle"></i></span>
+                    New Request
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('my_pending_requests') }}" class="nav-link {% if request.endpoint == 'my_pending_requests' %}active{% endif %}">
+                    <span class="nav-icon"><i class="fas fa-clock"></i></span>
+                    My Pending Requests
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('user_notifications') }}" class="nav-link {% if request.endpoint == 'user_notifications' %}active{% endif %}">
+                    <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="#b8c7e0" stroke="none"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></span>
+                    Notifications
+                    {% if session.unread_count and session.unread_count > 0 %}
+                    <span id="sidebarNotificationBadge" class="badge" style="margin-left: auto; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; min-width: 20px; text-align: center;">{{ session.unread_count }}</span>
+                    {% else %}
+                    <span id="sidebarNotificationBadge" class="badge" style="display: none; margin-left: auto; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; min-width: 20px; text-align: center;"></span>
+                    {% endif %}
+                </a>
+            </li>
+            {% endif %}
+            {% if session.role == 'admin' %}
             <li class="nav-item">
                 <a href="{{ url_for('inventory') }}" class="nav-link {% if request.endpoint == 'inventory' %}active{% endif %}">
                     <span class="nav-icon"><i class="fas fa-boxes"></i></span>
@@ -44,20 +71,25 @@
                     Reports
                 </a>
             </li>
+            <li class="nav-item">
+                <a href="{{ url_for('user_management') }}" class="nav-link {% if request.endpoint == 'user_management' %}active{% endif %}">
+                    <span class="nav-icon"><i class="fas fa-users"></i></span>
+                    User Management
+                </a>
+            </li>
+            {% endif %}
         </ul>
         
         <!-- Bottom Settings Icon -->
         <div style="position: absolute; bottom: 20px; left: 0; right: 0; padding: 0 20px;">
-            <a href="{{ url_for('settings') }}" style="text-decoration: none; display: flex; flex-direction: column; gap: 12px;">
-                <!-- Top Line -->
-                <div style="width: 100%; height: 1px; background: rgba(255,255,255,0.1);"></div>
-                <!-- Icon and Text Row -->
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, rgba(74, 144, 226, 0.3) 0%, rgba(59, 130, 246, 0.3) 100%); border: 2px solid rgba(74, 144, 226, 0.5); display: flex; align-items: center; justify-content: center; transition: all 0.3s ease;">
-                        <i class="fas fa-user" style="color: #4a90e2; font-size: 16px;"></i>
-                    </div>
-                    <span style="color: #b8c7e0; font-size: 0.9rem; font-weight: 500;">Settings</span>
+            <!-- Top Line (outside hover area) -->
+            <div style="width: 100%; height: 1px; background: rgba(255,255,255,0.1); margin-bottom: 12px;"></div>
+            <!-- Settings Link (hoverable area) -->
+            <a href="{{ url_for('settings') }}" class="{% if request.endpoint == 'settings' %}active{% endif %}" style="text-decoration: none; display: flex; align-items: center; gap: 12px; padding: 8px 0;">
+                <div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, rgba(74, 144, 226, 0.3) 0%, rgba(59, 130, 246, 0.3) 100%); border: 1.5px solid rgba(74, 144, 226, 0.5); display: flex; align-items: center; justify-content: center; transition: all 0.3s ease;">
+                    <i class="fas fa-user" style="color: #4a90e2; font-size: 14px;"></i>
                 </div>
+                <span style="color: #b8c7e0; font-size: 0.9rem; font-weight: 500;">Settings</span>
             </a>
         </div>
     </div>
@@ -68,7 +100,6 @@
             {% if request.endpoint == 'dashboard' %}
             <div class="user-info">
                 <span>Welcome, {{ session.full_name or session.username }}</span>
-                <a href="{{ url_for('logout') }}" class="logout-btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;"><i class="fas fa-sign-out-alt"></i> Logout</a>
             </div>
             {% endif %}
         </div>
@@ -107,6 +138,75 @@
         } else {
             // Not on request area page, navigate to it
             window.location.href = "{{ url_for('request_area') }}#return-list-container";
+        }
+    }
+    
+    // Theme Toggle Function
+    function toggleTheme() {
+        const html = document.documentElement;
+        const currentTheme = html.getAttribute('data-theme');
+        const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+        
+        html.setAttribute('data-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+        
+        // Update button icon and text (only if button exists on current page)
+        const icon = document.getElementById('themeIcon');
+        const text = document.getElementById('themeText');
+        
+        if (icon && text) {
+            if (newTheme === 'light') {
+                icon.className = 'fas fa-moon';
+                text.textContent = 'Dark Mode';
+            } else {
+                icon.className = 'fas fa-sun';
+                text.textContent = 'Light Mode';
+            }
+        }
+    }
+    
+    // Load saved theme on page load
+    function loadTheme() {
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        
+        // Update button state (only if button exists on current page)
+        const icon = document.getElementById('themeIcon');
+        const text = document.getElementById('themeText');
+        
+        if (icon && text && savedTheme === 'light') {
+            icon.className = 'fas fa-moon';
+            text.textContent = 'Dark Mode';
+        }
+    }
+    
+    // Initialize theme when page loads
+    document.addEventListener('DOMContentLoaded', loadTheme);
+    
+    // Global notification badge updater for cross-page consistency
+    function updateNotificationBadges(count) {
+        // Update page-level unread badge (if exists)
+        const pageBadge = document.getElementById('pageUnreadBadge');
+        if (pageBadge) {
+            if (count > 0) {
+                pageBadge.textContent = count + ' unread';
+                pageBadge.style.display = 'inline';
+            } else {
+                pageBadge.style.display = 'none';
+                pageBadge.textContent = '0 unread';
+            }
+        }
+        
+        // Update sidebar notification badge
+        const sidebarBadge = document.getElementById('sidebarNotificationBadge');
+        if (sidebarBadge) {
+            if (count > 0) {
+                sidebarBadge.textContent = count;
+                sidebarBadge.style.display = 'inline-block';
+            } else {
+                sidebarBadge.style.display = 'none';
+                sidebarBadge.textContent = '';
+            }
         }
     }
     </script>

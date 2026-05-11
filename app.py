@@ -1,8 +1,9 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
 import mysql.connector
 from mysql.connector import Error
 import bcrypt
 from functools import wraps
+from werkzeug.security import generate_password_hash, check_password_hash
 import base64
 import os
 import uuid
@@ -12,6 +13,7 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from pytz import timezone
 
 app = Flask(__name__)
 app.secret_key = 'actutek_inventory_secret_key_2024'
@@ -103,6 +105,42 @@ def migrate_signature_column():
         cursor.close()
     except Exception as e:
         print(f"Migration error: {e}")
+    finally:
+        connection.close()
+
+# Database migration to add role column
+def migrate_role_column():
+    """Add role column to users table if it doesn't exist"""
+    connection = get_db_connection()
+    if not connection:
+        return
+    
+    try:
+        cursor = connection.cursor()
+        # Check if role column exists
+        cursor.execute("""
+            SELECT COLUMN_NAME 
+            FROM INFORMATION_SCHEMA.COLUMNS 
+            WHERE TABLE_SCHEMA = 'inventory' 
+            AND TABLE_NAME = 'users' 
+            AND COLUMN_NAME = 'role'
+        """)
+        result = cursor.fetchone()
+        
+        if not result:
+            # Add role column with default value 'user'
+            cursor.execute("""
+                ALTER TABLE users 
+                ADD COLUMN role VARCHAR(20) DEFAULT 'user'
+            """)
+            connection.commit()
+            print("Role column added to users table")
+        else:
+            print("Role column already exists")
+            
+        cursor.close()
+    except Exception as e:
+        print(f"Role migration error: {e}")
     finally:
         connection.close()
 
@@ -242,16 +280,20 @@ def migrate_email_columns():
 # ============================================
 # EMAIL SETUP - ONLY CHANGE THESE 2 LINES BELOW
 # ============================================
-# STEP 1: Type your Gmail address (the one that will SEND emails)
-ADMIN_EMAIL = 'kennethbantugan02@gmail.com'  # <-- CHANGE THIS
+# RECOMMENDED: Create a dedicated Gmail for the system
+# Example: actutek.inventory@gmail.com
+# This hides your personal email from recipients
+#
+# STEP 1: Create new Gmail or use existing (the one that will SEND emails)
+ADMIN_EMAIL = 'ltry26674@gmail.com'  # System email for sending reminders
 
-# STEP 2: Get App Password from Google (takes 1 minute):
+# STEP 2: Get App Password from Google:
 # 1. Go to: https://myaccount.google.com/apppasswords
-# 2. Click "Select app" → Choose "Mail"
-# 3. Click "Select device" → Choose "Other" → type "Inventory"
+# 2. Enable 2-Step Verification first
+# 3. Click "Select device" → "Other" → type "Inventory System"
 # 4. Click "Generate" and copy the 16-character password
-# 5. Paste it below (it looks like: abcd efgh ijkl mnop)
-ADMIN_PASSWORD = 'wpwc hvkh npkb psnc'  # <-- CHANGE THIS
+# 5. Paste it below (format: abcd efgh ijkl mnop)
+ADMIN_PASSWORD = 'joqn mdnh aisg wvvq'  # <-- CHANGE TO NEW APP PASSWORD
 
 # ============================================
 # DON'T CHANGE ANYTHING BELOW THIS LINE
@@ -269,7 +311,7 @@ def send_reminder_email(to_email, user_id, item_name, expected_return_date, days
         print(f"DEBUG: Using sender: {EMAIL_USER}")
             
         msg = MIMEMultipart()
-        msg['From'] = EMAIL_USER
+        msg['From'] = f'Actutek Inventory System <{EMAIL_USER}>'
         msg['To'] = to_email
         msg['Subject'] = f'Reminder: Overdue Item Return - {item_name}'
         
@@ -343,13 +385,14 @@ def check_and_send_reminders_for_selected(selected_ids):
         for item in all_selected:
             print(f"  - ID {item['id']}: {item['item_name']}, email={item['email_address']}")
         
-        # Get selected overdue items with email addresses
+        # Get selected overdue items with email addresses from users table
         cursor.execute(f"""
-            SELECT id, user_id, item_name, expected_return_date, email_address, reminder_sent
-            FROM requests 
-            WHERE id IN ({format_strings})
-            AND email_address IS NOT NULL
-            AND email_address != ''
+            SELECT r.id, r.user_id, r.item_name, r.expected_return_date, u.email as email_address, r.reminder_sent
+            FROM requests r
+            LEFT JOIN users u ON r.user_id = u.id
+            WHERE r.id IN ({format_strings})
+            AND u.email IS NOT NULL
+            AND u.email != ''
         """, tuple(selected_ids))
         
         selected_items = cursor.fetchall()
@@ -510,7 +553,8 @@ REMINDER_SETTINGS = {
     'daily_check_time': '09:00',  # Time to check and send reminders (24-hour format)
     'reminder_frequency_days': 1,  # Send reminders every X days
     'max_reminders': 10,  # Maximum number of reminders to send per item
-    'test_mode': False  # SET TO FALSE for production - runs every 2 minutes when True
+    'test_mode': False,  # SET TO TRUE for testing - runs every 2 minutes when True
+    'timezone': 'Asia/Singapore'  # UTC+8 timezone for Philippines/Singapore
 }
 
 def check_and_send_automated_reminders():
@@ -545,20 +589,22 @@ def check_and_send_automated_reminders():
         max_reminders = REMINDER_SETTINGS['max_reminders']
         
         cursor.execute("""
-            SELECT id, user_id, user_name, item_name, expected_return_date, 
-                   email_address, reminder_sent, last_reminder_date, status
-            FROM requests 
-            WHERE expected_return_date <= CURDATE()
-            AND status != 'Returned'
-            AND request_type != 'return'
-            AND email_address IS NOT NULL
-            AND email_address != ''
-            AND COALESCE(reminder_sent, 0) < %s
+            SELECT r.id, r.user_id, r.user_name, r.item_name, r.expected_return_date, 
+                   COALESCE(r.email_address, u.email) as email_address, 
+                   r.reminder_sent, r.last_reminder_date, r.status
+            FROM requests r
+            LEFT JOIN users u ON r.user_id = u.id
+            WHERE r.expected_return_date <= CURDATE()
+            AND r.status != 'Returned'
+            AND r.request_type != 'return'
+            AND (r.email_address IS NOT NULL OR u.email IS NOT NULL)
+            AND COALESCE(r.email_address, u.email) != ''
+            AND COALESCE(r.reminder_sent, 0) < %s
             AND (
-                last_reminder_date IS NULL 
-                OR last_reminder_date <= DATE_SUB(CURDATE(), INTERVAL %s DAY)
+                r.last_reminder_date IS NULL 
+                OR r.last_reminder_date <= DATE_SUB(CURDATE(), INTERVAL %s DAY)
             )
-            ORDER BY expected_return_date ASC
+            ORDER BY r.expected_return_date ASC
         """, (max_reminders, frequency_days))
         
         overdue_items = cursor.fetchall()
@@ -643,33 +689,39 @@ def check_and_send_automated_reminders():
 def start_reminder_scheduler():
     """Start the background scheduler for automated reminders"""
     try:
-        if not scheduler.running:
-            if REMINDER_SETTINGS.get('test_mode', False):
-                # Test mode: run every 2 minutes
-                from apscheduler.triggers.interval import IntervalTrigger
-                scheduler.add_job(
-                    func=check_and_send_automated_reminders,
-                    trigger=IntervalTrigger(minutes=2),
-                    id='test_reminder_check',
-                    name='Test Mode - Every 2 Minutes',
-                    replace_existing=True
-                )
-                scheduler.start()
-                print("=== TEST MODE: Automated reminder scheduler started (every 2 minutes) ===")
-            else:
-                # Schedule daily check at configured time
-                hour, minute = REMINDER_SETTINGS['daily_check_time'].split(':')
-                scheduler.add_job(
-                    func=check_and_send_automated_reminders,
-                    trigger=CronTrigger(hour=int(hour), minute=int(minute)),
-                    id='daily_reminder_check',
-                    name='Daily Automated Reminder Check',
-                    replace_existing=True
-                )
-                scheduler.start()
-                print(f"=== Automated reminder scheduler started (daily at {REMINDER_SETTINGS['daily_check_time']}) ===")
+        # Stop scheduler if already running to apply new settings
+        if scheduler.running:
+            scheduler.shutdown()
+            print("=== Restarting scheduler with new settings ===")
+        
+        # Remove any existing jobs
+        scheduler.remove_all_jobs()
+        
+        if REMINDER_SETTINGS.get('test_mode', False):
+            # Test mode: run every 2 minutes
+            from apscheduler.triggers.interval import IntervalTrigger
+            scheduler.add_job(
+                func=check_and_send_automated_reminders,
+                trigger=IntervalTrigger(minutes=2),
+                id='test_reminder_check',
+                name='Test Mode - Every 2 Minutes',
+                replace_existing=True
+            )
+            scheduler.start()
+            print("=== TEST MODE: Automated reminder scheduler started (every 2 minutes) ===")
         else:
-            print("=== Scheduler already running ===")
+            # Schedule daily check at configured time
+            hour, minute = REMINDER_SETTINGS['daily_check_time'].split(':')
+            tz = timezone(REMINDER_SETTINGS['timezone'])
+            scheduler.add_job(
+                func=check_and_send_automated_reminders,
+                trigger=CronTrigger(hour=int(hour), minute=int(minute), timezone=tz),
+                id='daily_reminder_check',
+                name='Daily Automated Reminder Check',
+                replace_existing=True
+            )
+            scheduler.start()
+            print(f"=== Automated reminder scheduler started (daily at {REMINDER_SETTINGS['daily_check_time']} {REMINDER_SETTINGS['timezone']}) ===")
     except Exception as e:
         print(f"ERROR starting reminder scheduler: {e}")
         import traceback
@@ -694,6 +746,7 @@ start_reminder_scheduler()
 # Run migrations on startup
 migrate_signature_column()
 migrate_email_columns()
+migrate_role_column()
 
 # Login required decorator
 def login_required(f):
@@ -704,17 +757,99 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
+# Admin required decorator
+def admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'user_id' not in session:
+            return redirect(url_for('login'))
+        if session.get('role') != 'admin':
+            flash('Access denied. Admin privileges required.', 'danger')
+            return redirect(url_for('dashboard'))
+        return f(*args, **kwargs)
+    return decorated_function
+
 @app.route('/')
 def index():
     if 'user_id' in session:
         return redirect(url_for('dashboard'))
     return redirect(url_for('login'))
 
+@app.route('/debug_users')
+def debug_users():
+    """Debug route to see all users in database"""
+    connection = get_db_connection()
+    if not connection:
+        return "Database connection failed"
+    
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute("SELECT id, username, password, role, full_name FROM users")
+        users = cursor.fetchall()
+        
+        output = "<h1>Database Users</h1><table border='1'>"
+        output += "<tr><th>ID</th><th>Username</th><th>Password</th><th>Role</th><th>Full Name</th></tr>"
+        for user in users:
+            output += f"<tr><td>{user['id']}</td><td>{user['username']}</td><td>{user['password'][:30]}...</td><td>{user.get('role', 'N/A')}</td><td>{user.get('full_name', 'N/A')}</td></tr>"
+        output += "</table>"
+        return output
+        
+    except Exception as e:
+        return f"Error: {str(e)}"
+    finally:
+        cursor.close()
+        connection.close()
+
+@app.route('/setup_admin')
+def setup_admin():
+    """Create default admin user if no users exist"""
+    connection = get_db_connection()
+    if not connection:
+        return "Database connection failed"
+    
+    try:
+        cursor = connection.cursor(dictionary=True)
+        
+        # Check if admin user exists
+        cursor.execute("SELECT * FROM users WHERE username = %s", ('admin',))
+        admin = cursor.fetchone()
+        
+        if admin:
+            return f"Admin user already exists. Username: admin, ID: {admin['id']}"
+        
+        # Create default admin user with plain text password for now
+        cursor.execute("""
+            INSERT INTO users (username, password, full_name, department, position, email, role)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, ('admin', 'admin123', 'System Administrator', 'IT Department', 'Admin', 'admin@actutek.com', 'admin'))
+        
+        connection.commit()
+        return "Default admin user created successfully! Username: admin, Password: admin123"
+        
+    except Exception as e:
+        return f"Error creating admin: {str(e)}"
+    finally:
+        cursor.close()
+        connection.close()
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form['username']
-        password = request.form['password'].encode('utf-8')
+        # Debug logging
+        print(f"Login attempt - Form data: {request.form}")
+        print(f"Content-Type: {request.content_type}")
+        
+        # Safely get form data
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '').strip()
+        
+        print(f"Username: {username}, Password length: {len(password)}")
+        
+        if not username or not password:
+            flash('Please enter both username and password.', 'danger')
+            return render_template('login.html')
+        
+        password = password.encode('utf-8')
         
         connection = get_db_connection()
         if not connection:
@@ -726,13 +861,55 @@ def login():
             cursor.execute("SELECT * FROM users WHERE username = %s", (username,))
             user = cursor.fetchone()
             
-            if user and password.decode('utf-8') == user['password']:
-                session['user_id'] = user['id']
-                session['username'] = user['username']
-                session['full_name'] = user.get('full_name') or user['username']
-                session['role'] = user['role']
-                flash('Login successful!', 'success')
-                return redirect(url_for('dashboard'))
+            print(f"=== LOGIN DEBUG ===")
+            print(f"Username entered: {username}")
+            print(f"User found in DB: {user is not None}")
+            
+            if user:
+                print(f"User ID: {user['id']}")
+                print(f"DB Username: {user['username']}")
+                print(f"DB Password: '{user['password']}'")
+                print(f"DB Role: {user.get('role', 'N/A')}")
+                
+                entered_password = password.decode('utf-8')
+                stored_password = user['password']
+                
+                print(f"Entered password: '{entered_password}'")
+                print(f"Passwords match (plain): {entered_password == stored_password}")
+                
+                password_valid = False
+                
+                # Try bcrypt first (for new users created with bcrypt)
+                try:
+                    password_valid = bcrypt.checkpw(password, stored_password.encode('utf-8'))
+                    print(f"Bcrypt check: {password_valid}")
+                except Exception as e:
+                    print(f"Bcrypt error: {e}")
+                
+                # If bcrypt failed, try Werkzeug hash (for users created with generate_password_hash)
+                if not password_valid and stored_password.startswith('pbkdf2:'):
+                    try:
+                        password_valid = check_password_hash(stored_password, entered_password)
+                        print(f"Werkzeug check: {password_valid}")
+                    except Exception as e:
+                        print(f"Werkzeug error: {e}")
+                
+                # If both failed, try plain text (for old users)
+                if not password_valid:
+                    password_valid = entered_password == stored_password
+                    print(f"Plain text check: {password_valid}")
+                
+                print(f"=== END DEBUG ===")
+                
+                if password_valid:
+                    session['user_id'] = user['id']
+                    session['username'] = user['username']
+                    session['full_name'] = user.get('full_name') or user['username']
+                    session['role'] = user['role']
+                    flash('Login successful!', 'success')
+                    return redirect(url_for('dashboard'))
+                else:
+                    flash('Invalid username or password', 'danger')
             else:
                 flash('Invalid username or password', 'danger')
         except Exception as e:
@@ -746,77 +923,195 @@ def login():
 @app.route('/dashboard')
 @login_required
 def dashboard():
+    # Initialize variables
+    notifications = []
+    unread_count = 0
+    idle_hardware = 0
+    idle_software = 0
+    session['unread_count'] = 0
+    
     connection = get_db_connection()
     if not connection:
-        return render_template('dashboard.html', hardware_count=0, software_count=0, status_data=[])
+        return render_template('dashboard.html', hardware_count=0, software_count=0, status_data=[], my_requests=[], 
+                             user_role=session.get('role', 'user'), notifications=notifications, unread_count=unread_count,
+                             idle_hardware=idle_hardware, idle_software=idle_software)
     
     try:
         cursor = connection.cursor(dictionary=True)
+        user_role = session.get('role', 'user')
+        user_id = session.get('user_id')
         
-        # Get hardware vs software total quantities
+        # Debug info collection
+        debug_info = []
+        debug_info.append(f"Logged in user ID: {user_id}")
+        debug_info.append(f"User role: {user_role}")
+        
+        # Convert user_id to string format (handle both integer IDs and string IDs with leading zeros)
+        user_id_str = str(user_id).zfill(4)  # Format as 4-digit string (0017)
+        user_id_int = int(user_id) if str(user_id).isdigit() else user_id
+        
+        debug_info.append(f"User ID as string (4-digit): {user_id_str}")
+        debug_info.append(f"User ID as integer: {user_id_int}")
+        
+        # Get user's borrowed items (only Approved or Late status) - join with users table to get correct name
         cursor.execute("""
-            SELECT 
-                SUM(CASE WHEN LOWER(allocation) = 'hardware' THEN quantity ELSE 0 END) as hardware_count,
-                SUM(CASE WHEN LOWER(allocation) = 'software' THEN quantity ELSE 0 END) as software_count
-            FROM inventory
-        """)
-        result = cursor.fetchone()
-        hardware_count = result['hardware_count'] or 0
-        software_count = result['software_count'] or 0
-        
-        # Get status distribution data for pie chart
-        cursor.execute("""
-            SELECT 
-                CASE 
-                    WHEN remarks IS NULL OR remarks = '' THEN 'No Status'
-                    ELSE remarks 
-                END as status_name,
-                SUM(quantity) as total_quantity
-            FROM inventory 
-            GROUP BY 
-                CASE 
-                    WHEN remarks IS NULL OR remarks = '' THEN 'No Status'
-                    ELSE remarks 
-                END
-            ORDER BY total_quantity DESC
-        """)
-        status_results = cursor.fetchall()
-        
-        # Format data for chart
-        status_data = []
-        for row in status_results:
-            status_data.append({
-                'status': row['status_name'],
-                'quantity': row['total_quantity']
-            })
-        
-        # Get recent activity (last 10 updated items)
-        cursor.execute("""
-            SELECT 
-                item_name,
-                item_type,
-                remarks as status,
-                location,
-                updated_at
-            FROM inventory 
-            ORDER BY updated_at DESC
-            LIMIT 10
-        """)
-        recent_activities = cursor.fetchall()
-        
-        # Fetch all requests except returned ones
-        cursor.execute("""
-            SELECT *, 
+            SELECT r.*, 
+                   u.full_name as correct_user_name,
+                   u.username as correct_username,
                    CASE 
-                       WHEN expected_return_date < CURDATE() AND status != 'Returned' THEN 'Late'
-                       ELSE status 
+                       WHEN r.expected_return_date < CURDATE() AND r.status = 'Approved' THEN 'Late'
+                       ELSE r.status 
                    END as display_status
-            FROM requests 
-            WHERE status != 'Returned' AND request_type != 'return'
-            ORDER BY created_at DESC
-            LIMIT 5
-        """)
+            FROM requests r
+            LEFT JOIN users u ON (r.user_id = u.id OR r.user_id = LPAD(u.id, 4, '0'))
+            WHERE (r.user_id = %s OR r.user_id = %s OR r.user_id = %s) 
+              AND r.status IN ('Approved', 'Late')
+              AND r.request_type != 'return'
+            ORDER BY r.created_at DESC
+        """, (user_id, user_id_str, user_id_int))
         my_requests = cursor.fetchall()
+        
+        debug_info.append(f"Found {len(my_requests)} requests for user {user_id}")
+        for req in my_requests[:5]:
+            debug_info.append(f"  - Request ID: {req.get('id')}")
+            debug_info.append(f"    user_id field: '{req.get('user_id')}' (type: {type(req.get('user_id')).__name__})")
+            debug_info.append(f"    stored user_name: '{req.get('user_name')}'")
+            debug_info.append(f"    CORRECT full_name from users table: '{req.get('correct_user_name') or 'N/A'}'")
+            debug_info.append(f"    item_name: {req.get('item_name')}")
+            debug_info.append(f"    status: {req.get('status')}")
+        
+        # Check ALL requests in database to see user_id distribution
+        cursor.execute("SELECT DISTINCT user_id, COUNT(*) as count FROM requests WHERE status != 'Returned' GROUP BY user_id")
+        all_users_requests = cursor.fetchall()
+        debug_info.append(f"All users with active requests:")
+        for row in all_users_requests:
+            debug_info.append(f"  - User ID: {row['user_id']}, Count: {row['count']}")
+        
+        # Store debug info in session to display in template
+        session['dashboard_debug'] = '\n'.join(debug_info)
+        
+        # Get count of user's borrowed items (handle both string and integer user_id formats)
+        cursor.execute("""
+            SELECT COUNT(*) as borrowed_count
+            FROM requests 
+            WHERE (user_id = %s OR user_id = %s OR user_id = %s) 
+              AND status IN ('Approved', 'Borrowed', 'Late')
+              AND request_type != 'return'
+        """, (user_id, user_id_str, user_id_int))
+        borrowed_result = cursor.fetchone()
+        borrowed_count = borrowed_result['borrowed_count'] if borrowed_result else 0
+        
+        # Get count of user's overdue items (handle both string and integer user_id formats)
+        cursor.execute("""
+            SELECT COUNT(*) as overdue_count
+            FROM requests 
+            WHERE (user_id = %s OR user_id = %s OR user_id = %s) 
+              AND status IN ('Approved', 'Borrowed', 'Late') 
+              AND expected_return_date < CURDATE()
+              AND request_type != 'return'
+        """, (user_id, user_id_str, user_id_int))
+        overdue_result = cursor.fetchone()
+        overdue_count = overdue_result['overdue_count'] if overdue_result else 0
+        
+        # Fetch user's notifications (handle case when table doesn't exist)
+        try:
+            cursor.execute("""
+                SELECT id, title, message, type, is_read, created_at
+                FROM notifications
+                WHERE user_id = %s OR user_id = %s OR user_id = %s
+                ORDER BY created_at DESC
+                LIMIT 10
+            """, (user_id, user_id_str, user_id_int))
+            notifications = cursor.fetchall()
+            
+            # Count unread notifications
+            cursor.execute("""
+                SELECT COUNT(*) as unread_count
+                FROM notifications
+                WHERE (user_id = %s OR user_id = %s OR user_id = %s) AND is_read = FALSE
+            """, (user_id, user_id_str, user_id_int))
+            unread_count = cursor.fetchone()['unread_count']
+            # Store in session for sidebar display
+            session['unread_count'] = unread_count
+        except Exception as e:
+            # If notifications table doesn't exist, set defaults
+            notifications = []
+            unread_count = 0
+            session['unread_count'] = 0
+        
+        # Get idle hardware and software counts for all users
+        cursor.execute("""
+            SELECT 
+                SUM(CASE WHEN LOWER(allocation) = 'hardware' AND LOWER(remarks) = 'idle' THEN quantity ELSE 0 END) as idle_hardware,
+                SUM(CASE WHEN LOWER(allocation) = 'software' AND LOWER(remarks) = 'idle' THEN quantity ELSE 0 END) as idle_software
+            FROM inventory
+            WHERE LOWER(remarks) = 'idle'
+        """)
+        idle_result = cursor.fetchone()
+        idle_hardware = idle_result['idle_hardware'] or 0
+        idle_software = idle_result['idle_software'] or 0
+        
+        # For admin users, get full statistics
+        if user_role == 'admin':
+            # Get hardware vs software total quantities
+            cursor.execute("""
+                SELECT 
+                    SUM(CASE WHEN LOWER(allocation) = 'hardware' THEN quantity ELSE 0 END) as hardware_count,
+                    SUM(CASE WHEN LOWER(allocation) = 'software' THEN quantity ELSE 0 END) as software_count
+                FROM inventory
+            """)
+            result = cursor.fetchone()
+            hardware_count = result['hardware_count'] or 0
+            software_count = result['software_count'] or 0
+            
+            # Get status distribution data for pie chart
+            cursor.execute("""
+                SELECT 
+                    CASE 
+                        WHEN remarks IS NULL OR remarks = '' THEN 'No Status'
+                        ELSE remarks 
+                    END as status_name,
+                    SUM(quantity) as total_quantity
+                FROM inventory 
+                GROUP BY 
+                    CASE 
+                        WHEN remarks IS NULL OR remarks = '' THEN 'No Status'
+                        ELSE remarks 
+                    END
+                ORDER BY total_quantity DESC
+            """)
+            status_results = cursor.fetchall()
+            
+            # Format data for chart
+            status_data = []
+            for row in status_results:
+                status_data.append({
+                    'status': row['status_name'],
+                    'quantity': row['total_quantity']
+                })
+            
+            # Get recent activity (last 10 updated items)
+            cursor.execute("""
+                SELECT 
+                    item_name,
+                    item_type,
+                    remarks as status,
+                    location,
+                    updated_at
+                FROM inventory 
+                ORDER BY updated_at DESC
+                LIMIT 10
+            """)
+            recent_activities = cursor.fetchall()
+        else:
+            # For regular users, set default values
+            hardware_count = 0
+            software_count = 0
+            status_data = []
+            recent_activities = []
+            notifications = []
+            unread_count = 0
+            session['unread_count'] = 0
         
     except Exception as e:
         print(f"Dashboard error: {e}")
@@ -825,14 +1120,157 @@ def dashboard():
         status_data = []
         recent_activities = []
         my_requests = []
+        borrowed_count = 0
+        overdue_count = 0
+        notifications = []
+        unread_count = 0
+        idle_hardware = 0
+        idle_software = 0
+        session['unread_count'] = 0
     finally:
         cursor.close()
         connection.close()
     
-    return render_template('dashboard.html', hardware_count=hardware_count, software_count=software_count, status_data=status_data, recent_activities=recent_activities, my_requests=my_requests)
+    return render_template('dashboard.html', 
+                         hardware_count=hardware_count, 
+                         software_count=software_count, 
+                         status_data=status_data, 
+                         recent_activities=recent_activities, 
+                         my_requests=my_requests,
+                         borrowed_count=borrowed_count,
+                         overdue_count=overdue_count,
+                         user_role=user_role,
+                         notifications=notifications,
+                         unread_count=unread_count,
+                         idle_hardware=idle_hardware,
+                         idle_software=idle_software)
+
+@app.route('/mark_notification_read/<int:notification_id>', methods=['POST'])
+@login_required
+def mark_notification_read(notification_id):
+    """Mark a notification as read and return updated unread count"""
+    connection = get_db_connection()
+    if connection:
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute("UPDATE notifications SET is_read = TRUE WHERE id = %s", (notification_id,))
+            connection.commit()
+            
+            # Get updated unread count for current user
+            user_id = session.get('user_id')
+            user_id_str = str(user_id)
+            user_id_int = int(user_id) if isinstance(user_id, str) and user_id.isdigit() else user_id
+            
+            cursor.execute("""
+                SELECT COUNT(*) as unread_count
+                FROM notifications
+                WHERE (user_id = %s OR user_id = %s OR user_id = %s) AND is_read = FALSE
+            """, (user_id, user_id_str, user_id_int))
+            result = cursor.fetchone()
+            unread_count = result['unread_count'] if result else 0
+            
+            # Update session
+            session['unread_count'] = unread_count
+            
+            cursor.close()
+            return jsonify({'success': True, 'unread_count': unread_count})
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)})
+        finally:
+            connection.close()
+    return jsonify({'success': False, 'error': 'No connection'})
+
+@app.route('/delete_notification/<int:notification_id>', methods=['POST'])
+@login_required
+def delete_notification(notification_id):
+    """Delete a notification for the current user"""
+    connection = get_db_connection()
+    if connection:
+        try:
+            cursor = connection.cursor()
+            # Only delete if it belongs to the current user
+            cursor.execute("""
+                DELETE FROM notifications 
+                WHERE id = %s AND user_id = %s
+            """, (notification_id, session.get('user_id')))
+            connection.commit()
+            
+            if cursor.rowcount > 0:
+                return jsonify({'success': True})
+            else:
+                return jsonify({'success': False, 'error': 'Notification not found or access denied'})
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)})
+        finally:
+            connection.close()
+    return jsonify({'success': False, 'error': 'No connection'})
+
+@app.route('/delete_all_notifications', methods=['POST'])
+@login_required
+def delete_all_notifications():
+    """Delete all notifications for the current user"""
+    connection = get_db_connection()
+    if connection:
+        try:
+            cursor = connection.cursor()
+            # Delete all notifications for the current user
+            cursor.execute("""
+                DELETE FROM notifications 
+                WHERE user_id = %s
+            """, (session.get('user_id'),))
+            connection.commit()
+            
+            deleted_count = cursor.rowcount
+            return jsonify({'success': True, 'deleted_count': deleted_count})
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)})
+        finally:
+            connection.close()
+    return jsonify({'success': False, 'error': 'No connection'})
+
+@app.route('/bulk_delete_cancelled_requests', methods=['POST'])
+@login_required
+def bulk_delete_cancelled_requests():
+    """Bulk delete cancelled requests (admin only)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Admin access required'})
+    
+    connection = get_db_connection()
+    if not connection:
+        return jsonify({'success': False, 'error': 'No database connection'})
+    
+    try:
+        data = request.get_json()
+        ids = data.get('ids', [])
+        
+        if not ids:
+            return jsonify({'success': False, 'error': 'No IDs provided'})
+        
+        cursor = connection.cursor()
+        # Delete only cancelled requests with the provided IDs
+        placeholders = ','.join(['%s'] * len(ids))
+        cursor.execute(f"""
+            DELETE FROM requests 
+            WHERE id IN ({placeholders}) AND status = 'Cancelled'
+        """, tuple(ids))
+        connection.commit()
+        
+        deleted_count = cursor.rowcount
+        cursor.close()
+        
+        return jsonify({
+            'success': True, 
+            'deleted_count': deleted_count,
+            'message': f'Successfully deleted {deleted_count} request(s)'
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+    finally:
+        connection.close()
 
 @app.route('/notifications')
 @login_required
+@admin_required
 def notifications():
     edit_mode = request.args.get('edit_mode', '')
     user_filter = request.args.get('user_filter', '')
@@ -846,13 +1284,23 @@ def notifications():
             cursor = connection.cursor(dictionary=True)
             
             # Get all overdue requests with details
+            # Exclude items that have been returned (status='Returned'/'Cancelled' or have an approved return request)
             cursor.execute("""
-                SELECT id, user_id, user_name, originating_dept, receiving_dept, item_name, item_type, 
-                       quantity, date_of_request, expected_return_date, notes, email_address, 
-                       reminder_sent, last_reminder_date
-                FROM requests 
-                WHERE expected_return_date < CURDATE() AND status != 'Returned' AND request_type != 'return'
-                ORDER BY expected_return_date ASC
+                SELECT r.id, r.user_id, r.user_name, r.originating_dept, r.receiving_dept, 
+                       r.item_name, r.item_type, r.quantity, r.date_of_request, 
+                       r.expected_return_date, r.notes, u.email as email_address, 
+                       r.reminder_sent, r.last_reminder_date
+                FROM requests r
+                LEFT JOIN users u ON r.user_id = u.id
+                LEFT JOIN requests ret ON ret.user_id = r.user_id 
+                    AND ret.item_name = r.item_name 
+                    AND ret.request_type = 'return' 
+                    AND ret.status = 'Approved'
+                WHERE r.expected_return_date < CURDATE() 
+                    AND r.status = 'Approved'
+                    AND r.request_type != 'return'
+                    AND ret.id IS NULL
+                ORDER BY r.expected_return_date ASC
             """)
             requests_data = cursor.fetchall()
             
@@ -1043,26 +1491,32 @@ def reports():
             ORDER BY days_overdue DESC
         """)
         late_returns = cursor.fetchall()
-        
-        # Get currently overdue requests (for notifications section)
+            # Get currently overdue requests (for notifications section)
+        # Only show APPROVED requests that are overdue (not pending/review requests)
         cursor.execute("""
             SELECT 
-                id,
-                user_id,
-                user_name,
-                item_name,
-                item_type,
-                quantity,
-                expected_return_date,
-                email_address,
-                reminder_sent,
-                last_reminder_date,
-                DATEDIFF(CURDATE(), expected_return_date) as days_overdue
-            FROM requests
-            WHERE expected_return_date < CURDATE() 
-                AND status != 'Returned' 
-                AND request_type != 'return'
-                AND expected_return_date IS NOT NULL
+                r.id,
+                r.user_id,
+                r.user_name,
+                r.item_name,
+                r.item_type,
+                r.quantity,
+                r.expected_return_date,
+                u.email as email_address,
+                r.reminder_sent,
+                r.last_reminder_date,
+                DATEDIFF(CURDATE(), r.expected_return_date) as days_overdue
+            FROM requests r
+            LEFT JOIN users u ON r.user_id = u.id
+            LEFT JOIN requests ret ON ret.user_id = r.user_id 
+                AND ret.item_name = r.item_name 
+                AND ret.request_type = 'return' 
+                AND ret.status = 'Approved'
+            WHERE r.expected_return_date < CURDATE() 
+                AND r.status = 'Approved'
+                AND r.request_type != 'return'
+                AND r.expected_return_date IS NOT NULL
+                AND ret.id IS NULL
             ORDER BY days_overdue DESC
         """)
         overdue_requests = cursor.fetchall()
@@ -1120,6 +1574,7 @@ def send_reminders():
 
 @app.route('/inventory')
 @login_required
+@admin_required
 def inventory():
     connection = get_db_connection()
     if not connection:
@@ -1293,6 +1748,357 @@ def settings():
     
     return render_template('settings.html', user=user)
 
+@app.route('/user_notifications')
+@login_required
+def user_notifications():
+    """User notifications page - shows all notifications for the logged-in user"""
+    connection = get_db_connection()
+    notifications = []
+    unread_count = 0
+    
+    if connection:
+        try:
+            cursor = connection.cursor(dictionary=True)
+            user_id = session.get('user_id')
+            user_id_str = str(user_id).zfill(4)
+            user_id_int = int(user_id)
+            
+            # Fetch all notifications for the user
+            try:
+                cursor.execute("""
+                    SELECT id, title, message, type, is_read, created_at
+                    FROM notifications
+                    WHERE user_id = %s OR user_id = %s OR user_id = %s
+                    ORDER BY created_at DESC
+                """, (user_id, user_id_str, user_id_int))
+                notifications = cursor.fetchall()
+                
+                # Count unread
+                cursor.execute("""
+                    SELECT COUNT(*) as unread_count
+                    FROM notifications
+                    WHERE (user_id = %s OR user_id = %s OR user_id = %s) AND is_read = FALSE
+                """, (user_id, user_id_str, user_id_int))
+                unread_count = cursor.fetchone()['unread_count']
+                session['unread_count'] = unread_count
+            except Exception as e:
+                # Table doesn't exist
+                notifications = []
+                unread_count = 0
+                session['unread_count'] = 0
+            
+            cursor.close()
+        except Exception as e:
+            print(f"Error fetching notifications: {e}")
+        finally:
+            connection.close()
+    
+    return render_template('user_notifications.html', notifications=notifications, unread_count=unread_count)
+
+@app.route('/my_pending_requests')
+@login_required
+def my_pending_requests():
+    """User pending requests page - shows all pending requests for the logged-in user"""
+    connection = get_db_connection()
+    pending_requests = []
+    
+    if connection:
+        try:
+            cursor = connection.cursor(dictionary=True)
+            user_id = session.get('user_id')
+            current_user_name = session.get('full_name') or session.get('username')
+            
+            print(f"DEBUG - Current user_id: {user_id}, username: {current_user_name}")
+            
+            # Fetch pending borrow requests for the user
+            cursor.execute("""
+                SELECT id, user_id, user_name, item_name, item_type, quantity, status, 
+                       expected_return_date, originating_dept, receiving_dept,
+                       date_of_request, notes
+                FROM requests
+                WHERE user_id = %s AND status = 'Pending' AND request_type != 'return'
+                ORDER BY date_of_request DESC
+            """, (user_id,))
+            pending_requests = cursor.fetchall()
+            
+            # Fetch pending return requests for the user
+            cursor.execute("""
+                SELECT id, user_id, user_name, item_name, item_type, quantity, status, 
+                       expected_return_date, originating_dept, receiving_dept,
+                       date_of_request, notes
+                FROM requests
+                WHERE user_id = %s AND status = 'Pending Return'
+                ORDER BY date_of_request DESC
+            """, (user_id,))
+            pending_return_requests = cursor.fetchall()
+            
+            # Debug: Print all returned requests
+            for req in pending_requests:
+                print(f"DEBUG - Request #{req['id']}: user_id={req['user_id']}, user_name={req['user_name']}, item={req['item_name']}")
+            
+            # Fetch borrowed items for the user (approved items)
+            cursor.execute("""
+                SELECT *, 
+                       CASE 
+                           WHEN expected_return_date < CURDATE() THEN 'Late'
+                           ELSE 'Active'
+                       END as item_status
+                FROM requests 
+                WHERE user_id = %s 
+                AND status IN ('Approved', 'Borrowed')
+                AND request_type != 'return'
+                ORDER BY expected_return_date ASC
+            """, (user_id,))
+            borrowed_items = cursor.fetchall()
+            
+            cursor.close()
+        except Exception as e:
+            print(f"Error fetching pending requests: {e}")
+            pending_requests = []
+            borrowed_items = []
+        finally:
+            connection.close()
+    
+    return render_template('my_pending_requests.html', 
+                         pending_requests=pending_requests,
+                         pending_return_requests=pending_return_requests,
+                         borrowed_items=borrowed_items,
+                         current_user_id=user_id,
+                         current_user_name=current_user_name)
+
+@app.route('/cancel_request/<int:request_id>', methods=['POST'])
+@login_required
+def cancel_request(request_id):
+    """Allow users to cancel their own pending requests"""
+    connection = get_db_connection()
+    if not connection:
+        flash('Database connection error', 'error')
+        return redirect(url_for('my_pending_requests'))
+    
+    try:
+        cursor = connection.cursor(dictionary=True)
+        user_id = session.get('user_id')
+        current_user_name = session.get('full_name') or session.get('username')
+        
+        # Verify the request belongs to the current user and is still pending
+        cursor.execute("""
+            SELECT id, status FROM requests 
+            WHERE id = %s AND user_id = %s AND status IN ('Pending', 'Pending Return')
+        """, (request_id, user_id))
+        request = cursor.fetchone()
+        
+        if not request:
+            flash('Request not found or cannot be cancelled', 'error')
+            return redirect(url_for('my_pending_requests'))
+        
+        # Update request status to Cancelled
+        cursor.execute("""
+            UPDATE requests 
+            SET status = 'Cancelled'
+            WHERE id = %s
+        """, (request_id,))
+        connection.commit()
+        
+        # Create notification for admin about cancellation
+        cursor.execute("""
+            INSERT INTO notifications (user_id, title, message, is_read, created_at)
+            VALUES (1, %s, %s, FALSE, NOW())
+        """, ("Request Cancelled", f"User {current_user_name} cancelled request #{request_id}"))
+        connection.commit()
+        
+        flash(f'Request #{request_id} has been cancelled successfully', 'success')
+        
+    except Exception as e:
+        import traceback
+        print(f"ERROR cancelling request #{request_id}: {e}")
+        print(f"TRACEBACK: {traceback.format_exc()}")
+        flash(f'An error occurred while cancelling the request: {str(e)}', 'error')
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+    
+    return redirect(url_for('my_pending_requests'))
+
+@app.route('/my_borrowed_items')
+@login_required
+def my_borrowed_items():
+    """User page to view their approved/borrowed items"""
+    connection = get_db_connection()
+    borrowed_items = []
+    user_id = session.get('user_id')
+    
+    if connection:
+        try:
+            cursor = connection.cursor(dictionary=True)
+            
+            # Fetch approved/borrowed items for the current user
+            cursor.execute("""
+                SELECT *, 
+                       CASE 
+                           WHEN expected_return_date < CURDATE() THEN 'Late'
+                           ELSE 'Active'
+                       END as item_status
+                FROM requests 
+                WHERE (user_id = %s OR user_id = %s OR user_id = %s)
+                AND status IN ('Approved', 'Borrowed')
+                AND request_type != 'return'
+                ORDER BY 
+                    CASE WHEN expected_return_date < CURDATE() THEN 0 ELSE 1 END,
+                    expected_return_date ASC
+            """, (user_id, str(user_id), int(user_id) if isinstance(user_id, str) and user_id.isdigit() else user_id))
+            borrowed_items = cursor.fetchall()
+            
+            cursor.close()
+        except Exception as e:
+            print(f"Error fetching borrowed items: {e}")
+        finally:
+            connection.close()
+    
+    return render_template('my_borrowed_items.html', borrowed_items=borrowed_items)
+
+@app.route('/available_items')
+@login_required
+def available_items():
+    """User page to view available (idle) items for borrowing"""
+    connection = get_db_connection()
+    items = []
+    
+    if connection:
+        try:
+            cursor = connection.cursor(dictionary=True)
+            
+            # Fetch all items first to verify connection
+            cursor.execute("SELECT * FROM inventory ORDER BY item_name ASC")
+            all_items = cursor.fetchall()
+            print(f"Total items in database: {len(all_items)}")
+            
+            # Filter for idle items
+            items = [item for item in all_items if item.get('remarks', '').lower() == 'idle']
+            print(f"Idle items found: {len(items)}")
+            
+            cursor.close()
+        except Exception as e:
+            print(f"Error fetching available items: {e}")
+            import traceback
+            traceback.print_exc()
+        finally:
+            connection.close()
+    else:
+        print("Database connection failed")
+    
+    return render_template('available_items.html', items=items)
+
+@app.route('/user_management', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def user_management():
+    connection = get_db_connection()
+    if not connection:
+        flash('Database connection failed. Please try again.', 'danger')
+        return render_template('user_management.html', users=None)
+    
+    if request.method == 'POST':
+        action = request.form.get('action')
+        
+        if action == 'add_user':
+            username = request.form['username']
+            password = request.form['password']
+            full_name = request.form['full_name']
+            department = request.form.get('department', '')
+            position = request.form.get('position', '')
+            email = request.form.get('email', '')
+            role = request.form.get('role', 'user')
+            
+            try:
+                cursor = connection.cursor()
+                
+                # Check if username already exists
+                cursor.execute("SELECT id FROM users WHERE username = %s", (username,))
+                existing_user = cursor.fetchone()
+                
+                if existing_user:
+                    flash(f'Username "{username}" already exists. Please choose a different username.', 'danger')
+                else:
+                    # Hash password
+                    hashed_password = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+                    
+                    # Insert new user
+                    cursor.execute("""
+                        INSERT INTO users (username, password, full_name, department, position, email, role)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """, (username, hashed_password, full_name, department, position, email, role))
+                    
+                    connection.commit()
+                    flash(f'User "{username}" created successfully!', 'success')
+                    
+            except Exception as e:
+                flash(f'Error creating user: {str(e)}', 'danger')
+                print(f"User creation error: {e}")
+            finally:
+                cursor.close()
+                
+        elif action == 'delete_user':
+            user_id = request.form['user_id']
+            
+            try:
+                cursor = connection.cursor()
+                
+                # Don't allow deletion of current admin user
+                if user_id == str(session['user_id']):
+                    flash('You cannot delete your own account.', 'danger')
+                else:
+                    cursor.execute("DELETE FROM users WHERE id = %s", (user_id,))
+                    connection.commit()
+                    flash('User deleted successfully!', 'success')
+                    
+            except Exception as e:
+                flash(f'Error deleting user: {str(e)}', 'danger')
+                print(f"User deletion error: {e}")
+            finally:
+                cursor.close()
+                
+        elif action == 'edit_user':
+            user_id = request.form['user_id']
+            full_name = request.form['full_name']
+            department = request.form.get('department', '')
+            position = request.form.get('position', '')
+            email = request.form.get('email', '')
+            role = request.form.get('role', 'user')
+            
+            try:
+                cursor = connection.cursor()
+                
+                cursor.execute("""
+                    UPDATE users 
+                    SET full_name = %s, department = %s, position = %s, email = %s, role = %s
+                    WHERE id = %s
+                """, (full_name, department, position, email, role, user_id))
+                
+                connection.commit()
+                flash('User updated successfully!', 'success')
+                
+            except Exception as e:
+                flash(f'Error updating user: {str(e)}', 'danger')
+                print(f"User update error: {e}")
+            finally:
+                cursor.close()
+    
+    # Get all users
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute("SELECT * FROM users ORDER BY created_at DESC")
+        users = cursor.fetchall()
+    except Exception as e:
+        flash(f'Error fetching users: {str(e)}', 'danger')
+        users = []
+    finally:
+        cursor.close()
+        connection.close()
+    
+    return render_template('user_management.html', users=users)
+
 @app.route('/add_item', methods=['GET', 'POST'])
 @login_required
 def add_item():
@@ -1427,11 +2233,156 @@ def delete_item(id):
     
     return redirect(url_for('inventory'))
 
+@app.route('/new_request', methods=['GET', 'POST'])
+@login_required
+def new_request():
+    """Allow regular users to submit new borrow requests"""
+    connection = get_db_connection()
+    if not connection:
+        flash('Database connection failed.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    if request.method == 'POST':
+        # Get arrays of item data
+        originating_depts = request.form.getlist('originating_dept[]')
+        item_names = request.form.getlist('item_name[]')
+        item_types = request.form.getlist('item_type[]')
+        quantities = request.form.getlist('quantity[]')
+        expected_return_date = request.form.get('expected_return_date', '')
+        notes = request.form.get('notes', '')
+        
+        # Validate we have at least one item
+        if not item_names or len(item_names) == 0 or not any(item_names):
+            flash('Please add at least one item to your request.', 'danger')
+            return redirect(url_for('new_request'))
+        
+        try:
+            cursor = connection.cursor()
+            
+            # Get user's info for the request
+            user_id = session.get('user_id')
+            user_name = session.get('full_name') or session.get('username')
+            
+            items_submitted = 0
+            
+            # Insert each item as a separate request
+            for i in range(len(item_names)):
+                if not item_names[i]:  # Skip empty rows
+                    continue
+                    
+                originating_dept = originating_depts[i] if i < len(originating_depts) else ''
+                item_name = item_names[i]
+                item_type = item_types[i] if i < len(item_types) else ''
+                quantity = quantities[i] if i < len(quantities) else 1
+                
+                # Get user's department for receiving_dept
+                receiving_dept = session.get('department', 'Not Specified')
+                
+                cursor.execute("""
+                    INSERT INTO requests (user_id, user_name, item_name, item_type, quantity, 
+                                         originating_dept, receiving_dept, request_type, date_of_request, 
+                                         expected_return_date, notes, status, created_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, 'borrowed', CURDATE(), %s, %s, 'Pending', NOW())
+                """, (user_id, user_name, item_name, item_type, quantity, originating_dept, 
+                      receiving_dept, expected_return_date, notes))
+                items_submitted += 1
+            
+            connection.commit()
+            
+            if items_submitted > 1:
+                flash(f'Your request with {items_submitted} items has been submitted and is pending admin approval!', 'success')
+            else:
+                flash('Your request has been submitted and is pending admin approval!', 'success')
+            return redirect(url_for('dashboard'))
+            
+        except Exception as e:
+            flash(f'Error submitting request: {str(e)}', 'danger')
+        finally:
+            cursor.close()
+            connection.close()
+    
+    # GET request - show form
+    source_departments = []
+    idle_items_by_dept = {}
+    user_department = session.get('department', '')
+    user_email = session.get('email', '')
+    
+    try:
+        cursor = connection.cursor(dictionary=True)
+        
+        # Get user's department and email from users table
+        user_id = session.get('user_id')
+        cursor.execute("""
+            SELECT department, email FROM users WHERE id = %s
+        """, (user_id,))
+        user_data = cursor.fetchone()
+        if user_data:
+            user_department = user_data['department'] or ''
+            user_email = user_data['email'] or ''
+            # Update session with latest data
+            session['department'] = user_department
+            session['email'] = user_email
+        
+        # Get departments (locations) with idle items (case-insensitive grouping)
+        cursor.execute("""
+            SELECT DISTINCT UPPER(location) as location
+            FROM inventory 
+            WHERE LOWER(remarks) = 'idle'
+                AND quantity > 0 
+                AND location IS NOT NULL 
+                AND location != ''
+            ORDER BY UPPER(location)
+        """)
+        source_departments = [row['location'] for row in cursor.fetchall()]
+        print(f"DEBUG source_departments: {source_departments}")
+        
+        # Fetch idle items grouped by location (match admin pattern)
+        cursor.execute("""
+            SELECT location as department, item_name, item_type, quantity
+            FROM inventory
+            WHERE LOWER(remarks) = 'idle'
+                AND quantity > 0
+                AND location IS NOT NULL
+                AND location != ''
+            ORDER BY location, item_name
+        """)
+        idle_items = cursor.fetchall()
+        print(f"DEBUG idle_items count: {len(idle_items)}")
+        print(f"DEBUG idle_items: {idle_items}")
+        
+        # Group items by department (case-insensitive)
+        for item in idle_items:
+            dept = item['department'].upper()  # Normalize to uppercase
+            if dept not in idle_items_by_dept:
+                idle_items_by_dept[dept] = []
+            idle_items_by_dept[dept].append({
+                'item_name': item['item_name'],
+                'item_type': item['item_type'],
+                'quantity': item['quantity']
+            })
+        
+        cursor.close()
+        
+    except Exception as e:
+        print(f"Error fetching inventory data: {e}")
+        source_departments = []
+        idle_items_by_dept = {}
+    finally:
+        connection.close()
+    
+    return render_template('new_request.html', 
+                         source_departments=source_departments, 
+                         idle_items_by_dept=idle_items_by_dept,
+                         user_department=user_department,
+                         user_email=user_email)
+
 @app.route('/request_area', methods=['GET', 'POST'])
 @login_required
+@admin_required
 def request_area():
     connection = get_db_connection()
     requests_list = []
+    pending_return_list = []
     source_departments = []
     idle_items_by_dept = {}
     
@@ -1439,28 +2390,61 @@ def request_area():
         try:
             cursor = connection.cursor(dictionary=True)
             
-            # Fetch all requests except returned ones
+            # Fetch all requests except approved, returned and cancelled ones
             cursor.execute("""
                 SELECT *, 
                        CASE 
-                           WHEN expected_return_date < CURDATE() AND status != 'Returned' THEN 'Late'
+                           WHEN expected_return_date < CURDATE() AND status = 'Approved' THEN 'Late'
                            ELSE status 
                        END as display_status
                 FROM requests 
-                WHERE status != 'Returned' AND request_type != 'return'
+                WHERE status NOT IN ('Approved', 'Returned', 'Cancelled') AND request_type != 'return'
                 ORDER BY created_at DESC
             """,)
             requests_list = cursor.fetchall()
             
-            # Fetch unique departments from idle inventory items
+            # Fetch pending return items (Approved or Late borrowed items only)
             cursor.execute("""
-                SELECT DISTINCT location as department 
+                SELECT *, 
+                       CASE 
+                           WHEN expected_return_date < CURDATE() AND status = 'Approved' THEN 'Late'
+                           ELSE status 
+                       END as display_status
+                FROM requests 
+                WHERE status = 'Approved' OR (expected_return_date < CURDATE() AND status = 'Approved')
+                ORDER BY expected_return_date ASC
+            """,)
+            pending_return_list = cursor.fetchall()
+            
+            # Fetch pending return requests (user-submitted returns awaiting admin approval)
+            cursor.execute("""
+                SELECT r.*, u.full_name as user_name
+                FROM requests r
+                LEFT JOIN users u ON r.user_id = u.id
+                WHERE r.request_type = 'return' AND r.status IN ('Pending', 'Pending Return')
+                ORDER BY r.created_at DESC
+            """,)
+            return_requests_list = cursor.fetchall()
+            
+            # Fetch cancelled requests
+            cursor.execute("""
+                SELECT r.*, u.full_name as user_name
+                FROM requests r
+                LEFT JOIN users u ON r.user_id = u.id
+                WHERE r.status = 'Cancelled'
+                ORDER BY r.created_at DESC
+            """,)
+            cancelled_requests = cursor.fetchall()
+            
+            # Fetch unique departments from idle inventory items (case-insensitive)
+            cursor.execute("""
+                SELECT DISTINCT UPPER(location) as department
                 FROM inventory 
                 WHERE LOWER(remarks) = 'idle' 
                 AND location IS NOT NULL 
                 AND location != ''
                 AND quantity > 0
-                ORDER BY location
+                ORDER BY UPPER(location)
             """)
             source_departments = [row['department'] for row in cursor.fetchall()]
             
@@ -1476,9 +2460,9 @@ def request_area():
             """)
             idle_items = cursor.fetchall()
             
-            # Group items by department
+            # Group items by department (case-insensitive)
             for item in idle_items:
-                dept = item['department']
+                dept = item['department'].upper()
                 if dept not in idle_items_by_dept:
                     idle_items_by_dept[dept] = []
                 idle_items_by_dept[dept].append({
@@ -1494,7 +2478,276 @@ def request_area():
             connection.close()
     
     if request.method == 'POST':
-        # Get form data
+        # Check for approve/reject actions first
+        action = request.form.get('action')
+        request_id = request.form.get('request_id')
+        
+        if action == 'approve_request' and request_id:
+            connection = get_db_connection()
+            if connection:
+                try:
+                    cursor = connection.cursor(dictionary=True)
+                    
+                    # Get request details including originating_dept for inventory update
+                    cursor.execute("SELECT user_id, item_name, item_type, quantity, originating_dept FROM requests WHERE id = %s", (request_id,))
+                    request_data = cursor.fetchone()
+                    
+                    # Update request status
+                    cursor.execute("UPDATE requests SET status = 'Approved' WHERE id = %s", (request_id,))
+                    connection.commit()
+                    
+                    # Subtract quantity from inventory
+                    if request_data:
+                        cursor.execute("""
+                            UPDATE inventory 
+                            SET quantity = quantity - %s
+                            WHERE item_name = %s 
+                            AND item_type = %s
+                            AND location = %s
+                            AND quantity >= %s
+                        """, (request_data['quantity'], request_data['item_name'], 
+                              request_data['item_type'], request_data['originating_dept'],
+                              request_data['quantity']))
+                        connection.commit()
+                    
+                    # Create notification for user
+                    if request_data:
+                        cursor.execute("""
+                            INSERT INTO notifications (user_id, request_id, title, message, type, is_read, created_at)
+                            VALUES (%s, %s, %s, %s, 'success', FALSE, NOW())
+                        """, (request_data['user_id'], request_id, 
+                              f"Request Approved: {request_data['item_name']}",
+                              f"Your request for {request_data['quantity']} {request_data['item_type']} ({request_data['item_name']}) has been approved. You can now pick up the item from the inventory."))
+                        connection.commit()
+                    
+                    cursor.close()
+                    flash('Request approved successfully!', 'success')
+                except Exception as e:
+                    flash(f'Error approving request: {str(e)}', 'danger')
+                finally:
+                    connection.close()
+            return redirect(url_for('request_area'))
+        
+        # Handle approve return action
+        if action == 'approve_return' and request_id:
+            connection = get_db_connection()
+            if connection:
+                try:
+                    cursor = connection.cursor(dictionary=True)
+                    
+                    # Get return quantity from form (for admin-side processing)
+                    return_quantity_input = request.form.get('return_quantity')
+                    
+                    # Check if this is a return request or the original request
+                    cursor.execute("SELECT * FROM requests WHERE id = %s", (request_id,))
+                    request_data = cursor.fetchone()
+                    
+                    if not request_data:
+                        flash('Request not found.', 'danger')
+                        return redirect(url_for('request_area'))
+                    
+                    # Case 1: User-submitted return request
+                    if request_data['request_type'] == 'return':
+                        return_request = request_data
+                        
+                        # Find the original request by matching user, item, and active status
+                        cursor.execute("""
+                            SELECT * FROM requests 
+                            WHERE user_id = %s 
+                            AND item_name = %s 
+                            AND item_type = %s 
+                            AND status IN ('Approved', 'Late')
+                            AND request_type != 'return'
+                            ORDER BY created_at DESC
+                            LIMIT 1
+                        """, (return_request['user_id'], return_request['item_name'], return_request['item_type']))
+                        original_request = cursor.fetchone()
+                        original_id = original_request['id'] if original_request else None
+                        
+                        return_quantity = int(return_request['quantity'])
+                        user_id = return_request['user_id']
+                        item_name = return_request['item_name']
+                        item_type = return_request['item_type']
+                        originating_dept = return_request['originating_dept']
+                        
+                        # Update return request status to 'Returned'
+                        cursor.execute("UPDATE requests SET status = 'Returned' WHERE id = %s", (request_id,))
+                        
+                        # If there's an original request, update its quantity or mark as Returned
+                        if original_request:
+                            original_quantity = int(original_request['quantity'])
+                            remaining_quantity = original_quantity - return_quantity
+                            
+                            if remaining_quantity > 0:
+                                # Update original request with remaining quantity
+                                cursor.execute("""
+                                    UPDATE requests 
+                                    SET quantity = %s
+                                    WHERE id = %s
+                                """, (remaining_quantity, original_id))
+                            else:
+                                # Full return - mark original as Returned
+                                cursor.execute("""
+                                    UPDATE requests 
+                                    SET status = 'Returned'
+                                    WHERE id = %s
+                                """, (original_id,))
+                        
+                        # Add returned quantity back to inventory
+                        cursor.execute("""
+                            UPDATE inventory 
+                            SET quantity = quantity + %s
+                            WHERE item_name = %s 
+                            AND item_type = %s 
+                            AND location = %s
+                        """, (return_quantity, item_name, item_type, originating_dept))
+                        
+                        # Create notification for user
+                        cursor.execute("""
+                            INSERT INTO notifications (user_id, request_id, title, message, type, is_read, created_at)
+                            VALUES (%s, %s, %s, %s, 'success', FALSE, NOW())
+                        """, (user_id, request_id, 
+                              f"Return Approved: {item_name}",
+                              f"Your return of {return_quantity} {item_type} ({item_name}) has been approved and processed."))
+                        
+                        connection.commit()
+                        cursor.close()
+                        flash(f'Return approved! {return_quantity} {item_type} ({item_name}) added back to inventory.', 'success')
+                    
+                    # Case 2: Admin processing return directly (user returned item in person)
+                    else:
+                        # This is the original request - process return directly
+                        original_request = request_data
+                        original_id = original_request['id']
+                        
+                        # Use custom return quantity if provided, otherwise use full quantity
+                        if return_quantity_input:
+                            return_quantity = int(return_quantity_input)
+                        else:
+                            return_quantity = int(original_request['quantity'])
+                        
+                        user_id = original_request['user_id']
+                        item_name = original_request['item_name']
+                        item_type = original_request['item_type']
+                        originating_dept = original_request['originating_dept']
+                        original_quantity = int(original_request['quantity'])
+                        
+                        # Validate return quantity
+                        if return_quantity > original_quantity:
+                            flash(f'Error: Return quantity ({return_quantity}) cannot exceed borrowed quantity ({original_quantity}).', 'danger')
+                            return redirect(url_for('request_area'))
+                        
+                        # Calculate remaining quantity
+                        remaining_quantity = original_quantity - return_quantity
+                        
+                        if remaining_quantity > 0:
+                            # Partial return - update original request with remaining quantity
+                            cursor.execute("""
+                                UPDATE requests 
+                                SET quantity = %s
+                                WHERE id = %s
+                            """, (remaining_quantity, original_id))
+                        else:
+                            # Full return - mark original as Returned
+                            cursor.execute("""
+                                UPDATE requests 
+                                SET status = 'Returned'
+                                WHERE id = %s
+                            """, (original_id,))
+                        
+                        # Add returned quantity back to inventory
+                        cursor.execute("""
+                            UPDATE inventory 
+                            SET quantity = quantity + %s
+                            WHERE item_name = %s 
+                            AND item_type = %s 
+                            AND location = %s
+                        """, (return_quantity, item_name, item_type, originating_dept))
+                        
+                        # Create notification for user
+                        cursor.execute("""
+                            INSERT INTO notifications (user_id, request_id, title, message, type, is_read, created_at)
+                            VALUES (%s, %s, %s, %s, 'success', FALSE, NOW())
+                        """, (user_id, original_id, 
+                              f"Return Processed: {item_name}",
+                              f"Your return of {return_quantity} {item_type} ({item_name}) has been processed by the admin."))
+                        
+                        connection.commit()
+                        cursor.close()
+                        flash(f'Return processed! {return_quantity} {item_type} ({item_name}) added back to inventory.', 'success')
+                        
+                except Exception as e:
+                    connection.rollback()
+                    flash(f'Error processing return: {str(e)}', 'danger')
+                finally:
+                    connection.close()
+            return redirect(url_for('request_area'))
+        
+        if action == 'reject_request' and request_id:
+            connection = get_db_connection()
+            if connection:
+                try:
+                    cursor = connection.cursor(dictionary=True)
+                    
+                    # Get request details for notification
+                    cursor.execute("SELECT user_id, item_name, item_type, quantity FROM requests WHERE id = %s", (request_id,))
+                    request_data = cursor.fetchone()
+                    
+                    # Update request status
+                    cursor.execute("UPDATE requests SET status = 'Rejected' WHERE id = %s", (request_id,))
+                    connection.commit()
+                    
+                    # Create notification for user
+                    if request_data:
+                        cursor.execute("""
+                            INSERT INTO notifications (user_id, request_id, title, message, type, is_read, created_at)
+                            VALUES (%s, %s, %s, %s, 'error', FALSE, NOW())
+                        """, (request_data['user_id'], request_id, 
+                              f"Request Declined: {request_data['item_name']}",
+                              f"Your request for {request_data['quantity']} {request_data['item_type']} ({request_data['item_name']}) has been declined. Please contact the admin for more information."))
+                        connection.commit()
+                    
+                    cursor.close()
+                    flash('Request rejected.', 'info')
+                except Exception as e:
+                    flash(f'Error rejecting request: {str(e)}', 'danger')
+                finally:
+                    connection.close()
+            return redirect(url_for('request_area'))
+        
+        if action == 'delete_request' and request_id:
+            connection = get_db_connection()
+            if connection:
+                try:
+                    cursor = connection.cursor(dictionary=True)
+                    
+                    # Get request details for notification
+                    cursor.execute("SELECT user_id, item_name, item_type, quantity, status FROM requests WHERE id = %s", (request_id,))
+                    request_data = cursor.fetchone()
+                    
+                    # Delete the request
+                    cursor.execute("DELETE FROM requests WHERE id = %s", (request_id,))
+                    connection.commit()
+                    
+                    # Create notification for user
+                    if request_data:
+                        cursor.execute("""
+                            INSERT INTO notifications (user_id, request_id, title, message, type, is_read, created_at)
+                            VALUES (%s, %s, %s, %s, 'info', FALSE, NOW())
+                        """, (request_data['user_id'], request_id, 
+                              f"Request Deleted: {request_data['item_name']}",
+                              f"Your request for {request_data['quantity']} {request_data['item_type']} ({request_data['item_name']}) has been deleted by the admin."))
+                        connection.commit()
+                    
+                    cursor.close()
+                    flash('Request deleted successfully!', 'success')
+                except Exception as e:
+                    flash(f'Error deleting request: {str(e)}', 'danger')
+                finally:
+                    connection.close()
+            return redirect(url_for('request_area'))
+        
+        # Get form data for new request
         user_id = request.form.get('user_id')
         user_name = request.form.get('user_name')
         receiving_dept = request.form.get('receiving_dept')
@@ -1552,27 +2805,8 @@ def request_area():
                     """, (user_id, user_name, originating_dept, receiving_dept, item_name, item_type, quantity,
                           request_type, date_of_request, expected_return_date, purpose, notes, 'Pending', signature_path, email_address))
                     
-                    # Subtract quantity from inventory for borrow/request types
-                    if request_type in ['borrowed', 'request', 'Request New Item']:
-                        cursor.execute("""
-                            UPDATE inventory 
-                            SET quantity = quantity - %s
-                            WHERE item_name = %s 
-                            AND item_type = %s 
-                            AND location = %s
-                            AND quantity >= %s
-                        """, (quantity, item_name, item_type, originating_dept, quantity))
-                        
-                        rows_updated = cursor.rowcount
-                        
-                        if rows_updated == 0:
-                            failed_items.append(f"{item_name} ({item_type}) from {originating_dept} - Insufficient quantity")
-                            # Rollback this specific item
-                            connection.rollback()
-                            continue
-                        else:
-                            success_count += 1
-                    elif request_type == 'return':
+                    # For returns, add quantity back to inventory immediately
+                    if request_type == 'return':
                         cursor.execute("""
                             UPDATE inventory 
                             SET quantity = quantity + %s
@@ -1580,6 +2814,9 @@ def request_area():
                             AND item_type = %s 
                             AND location = %s
                         """, (quantity, item_name, item_type, originating_dept))
+                        success_count += 1
+                    else:
+                        # For borrow/request types, inventory will be subtracted when admin approves
                         success_count += 1
                     
                     connection.commit()
@@ -1610,7 +2847,7 @@ def request_area():
         
         return redirect(url_for('request_area'))
     
-    return render_template('request_area.html', requests=requests_list, source_departments=source_departments, idle_items_by_dept=idle_items_by_dept)
+    return render_template('request_area.html', requests=requests_list, pending_return_list=pending_return_list, return_requests_list=return_requests_list, source_departments=source_departments, idle_items_by_dept=idle_items_by_dept, cancelled_requests=cancelled_requests)
 
 @app.route('/return-list')
 @login_required
@@ -1627,7 +2864,7 @@ def return_list():
             cursor.execute("""
                 SELECT *, 
                        CASE 
-                           WHEN expected_return_date < CURDATE() AND status != 'Returned' THEN 'Late'
+                           WHEN expected_return_date < CURDATE() AND status = 'Approved' THEN 'Late'
                            ELSE status 
                        END as display_status
                 FROM requests 
@@ -1801,11 +3038,11 @@ def edit_request(id):
 @app.route('/return_request/<int:id>', methods=['POST'])
 @login_required
 def return_request(id):
-    """Handle return submission from the modal"""
+    """Handle return submission from the modal - creates a pending return request for admin approval"""
     connection = get_db_connection()
     if not connection:
         flash('Database connection failed.', 'danger')
-        return redirect(url_for('request_area'))
+        return redirect(url_for('dashboard'))
     
     try:
         cursor = connection.cursor(dictionary=True)
@@ -1816,7 +3053,7 @@ def return_request(id):
         
         if not original_request:
             flash('Request not found.', 'danger')
-            return redirect(url_for('request_area'))
+            return redirect(url_for('dashboard'))
         
         # Get form data from modal
         return_quantity = int(request.form.get('return_quantity', 0))
@@ -1824,9 +3061,14 @@ def return_request(id):
         
         if return_quantity <= 0:
             flash('Invalid return quantity.', 'danger')
-            return redirect(url_for('request_area'))
+            return redirect(url_for('dashboard'))
         
         original_quantity = int(original_request['quantity'])
+        
+        # Validate return quantity doesn't exceed borrowed quantity
+        if return_quantity > original_quantity:
+            flash(f'Cannot return more than borrowed. You borrowed {original_quantity} items.', 'danger')
+            return redirect(url_for('dashboard'))
         
         # Get request details
         user_id = original_request['user_id']
@@ -1838,58 +3080,65 @@ def return_request(id):
         date_of_request = original_request['date_of_request']
         expected_return_date = original_request['expected_return_date']
         
-        # Create a new return request record
+        # Check if there's already a pending return request for this specific original request
+        print(f"DEBUG - Searching for return with: user_id={user_id}, item_name='{item_name}', originating_dept='{originating_dept}', receiving_dept='{receiving_dept}', date_of_request={date_of_request}, expected_return_date={expected_return_date}, request_type='return', status='Pending Return'")
+        
         cursor.execute("""
-            INSERT INTO requests 
-            (user_id, user_name, originating_dept, receiving_dept, item_name, item_type, quantity, 
-             request_type, date_of_request, expected_return_date, notes, status, created_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
-        """, (user_id, user_name, originating_dept, receiving_dept, item_name, item_type, return_quantity,
-              'return', date_of_request, expected_return_date, return_notes, 'Returned'))
+            SELECT id, quantity FROM requests 
+            WHERE user_id = %s AND item_name = %s AND originating_dept = %s AND receiving_dept = %s
+            AND date_of_request = %s AND expected_return_date = %s 
+            AND request_type = 'return' AND status = 'Pending Return'
+        """, (user_id, item_name, originating_dept, receiving_dept, date_of_request, expected_return_date))
+        existing_return = cursor.fetchone()
         
-        # Calculate remaining quantity
-        remaining_quantity = original_quantity - return_quantity
+        print(f"DEBUG - Existing return found: {existing_return}")
         
-        if remaining_quantity > 0:
-            # Update original request with remaining quantity
-            cursor.execute("""
-                UPDATE requests 
-                SET quantity = %s
-                WHERE id = %s
-            """, (remaining_quantity, id))
+        if existing_return:
+            # Update existing return request with new quantity
+            print(f"DEBUG - Updating existing return ID {existing_return['id']} from {existing_return['quantity']} to {return_quantity}")
+            try:
+                # Consume all results from cursor before UPDATE
+                cursor.fetchall()
+                cursor.execute("""
+                    UPDATE requests 
+                    SET quantity = %s, notes = %s, created_at = NOW()
+                    WHERE id = %s
+                """, (return_quantity, return_notes, existing_return['id']))
+                # Delete any other duplicate return requests for this specific original request
+                cursor.execute("""
+                    DELETE FROM requests 
+                    WHERE user_id = %s AND item_name = %s AND originating_dept = %s AND receiving_dept = %s
+                    AND date_of_request = %s AND expected_return_date = %s
+                    AND request_type = 'return' AND status = 'Pending Return' AND id != %s
+                """, (user_id, item_name, originating_dept, receiving_dept, date_of_request, expected_return_date, existing_return['id']))
+                print(f"DEBUG - Update executed successfully")
+                flash(f'Return request updated! {return_quantity} {item_type} ({item_name}) pending admin approval.', 'success')
+            except Exception as update_error:
+                print(f"DEBUG - Update failed: {update_error}")
+                flash(f'Error updating return request: {str(update_error)}', 'danger')
         else:
-            # Full return - mark original as Returned
+            # Create a new return request record with status 'Pending Return' for admin approval
+            print(f"DEBUG - Creating new return request for {return_quantity} {item_name}")
             cursor.execute("""
-                UPDATE requests 
-                SET status = 'Returned'
-                WHERE id = %s
-            """, (id,))
-        
-        # Add returned quantity back to inventory
-        cursor.execute("""
-            UPDATE inventory 
-            SET quantity = quantity + %s
-            WHERE item_name = %s 
-            AND item_type = %s 
-            AND location = %s
-        """, (return_quantity, item_name, item_type, originating_dept))
+                INSERT INTO requests 
+                (user_id, user_name, originating_dept, receiving_dept, item_name, item_type, quantity, 
+                 request_type, date_of_request, expected_return_date, notes, status, created_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
+            """, (user_id, user_name, originating_dept, receiving_dept, item_name, item_type, return_quantity,
+                  'return', date_of_request, expected_return_date, return_notes, 'Pending Return'))
+            flash(f'Return request submitted! {return_quantity} {item_type} ({item_name}) pending admin approval.', 'success')
         
         connection.commit()
-        
-        if remaining_quantity > 0:
-            flash(f'Partial return successful! {return_quantity} returned, {remaining_quantity} remaining. Inventory updated.', 'success')
-        else:
-            flash('Full return successful! Inventory updated.', 'success')
             
     except Exception as e:
         connection.rollback()
-        flash(f'Error processing return: {str(e)}', 'danger')
+        flash(f'Error submitting return request: {str(e)}', 'danger')
         print(f"Return request error: {e}")
     finally:
         cursor.close()
         connection.close()
     
-    return redirect(url_for('request_area'))
+    return redirect(url_for('dashboard'))
 
 @app.route('/test_automated_reminders')
 @login_required
@@ -1905,6 +3154,64 @@ def test_automated_reminders():
     flash('Automated reminder check completed! Check console logs for details.', 'success')
     return redirect(url_for('notifications'))
 
+@app.route('/api/return_requests/<int:user_id>/<item_name>')
+@login_required
+def api_get_return_requests(user_id, item_name):
+    """API endpoint to fetch current return requests for a specific user and item"""
+    connection = get_db_connection()
+    if not connection:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = connection.cursor(dictionary=True)
+        
+        # Get optional query parameters for additional filtering
+        originating_dept = request.args.get('originating_dept')
+        receiving_dept = request.args.get('receiving_dept')
+        date_of_request = request.args.get('date_of_request')
+        expected_return_date = request.args.get('expected_return_date')
+        
+        # Build the query with optional filters
+        query = """
+            SELECT r.*, u.full_name as user_name
+            FROM requests r
+            LEFT JOIN users u ON r.user_id = u.id
+            WHERE r.user_id = %s AND r.item_name = %s AND r.request_type = 'return' 
+            AND r.status IN ('Pending', 'Pending Return')
+        """
+        params = [user_id, item_name]
+        
+        # Add optional filters if provided
+        if originating_dept:
+            query += " AND r.originating_dept = %s"
+            params.append(originating_dept)
+        if receiving_dept:
+            query += " AND r.receiving_dept = %s"
+            params.append(receiving_dept)
+        if date_of_request:
+            query += " AND r.date_of_request = %s"
+            params.append(date_of_request)
+        if expected_return_date:
+            query += " AND r.expected_return_date = %s"
+            params.append(expected_return_date)
+        
+        query += " ORDER BY r.created_at DESC"
+        
+        cursor.execute(query, tuple(params))
+        return_requests = cursor.fetchall()
+        
+        cursor.close()
+        connection.close()
+        
+        return jsonify({
+            'success': True,
+            'return_requests': return_requests
+        })
+        
+    except Exception as e:
+        print(f"API error fetching return requests: {e}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/logout')
 def logout():
     session.clear()
@@ -1912,4 +3219,4 @@ def logout():
     return redirect(url_for('login'))
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run()

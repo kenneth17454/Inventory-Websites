@@ -2,9 +2,11 @@
 
 {% block title %}Dashboard - Actutek Inventory System{% endblock %}
 
-{% block page_title %}Dashboard Overview{% endblock %}
+{% block page_title %}{% if user_role == 'admin' %}Dashboard Overview{% else %}Dashboard{% endif %}{% endblock %}
 
 {% block content %}
+{% if user_role == 'admin' %}
+<!-- Admin Dashboard -->
 <div class="content-card">
     <h2 style="text-align: left;"><i class="fas fa-chart-line" style="margin-right: 10px; color: #4a90e2;"></i>Dashboard Analytics</h2>
     <div style="display: flex; gap: 60px; justify-content: space-between; align-items: flex-start; width: 100%;">
@@ -18,7 +20,76 @@
         </div>
     </div>
 </div>
+{% else %}
+<!-- User Dashboard -->
 
+<div class="content-card">
+    
+    <!-- Available Items Chart -->
+    <div style="margin-top: 30px; padding: 20px; background: rgba(13, 27, 42, 0.6); border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);">
+        <h3 style="text-align: center; margin-bottom: 20px; color: #b8c7e0;"><i class="fas fa-chart-bar" style="margin-right: 10px; color: #4a90e2;"></i>Available Items to Borrow</h3>
+        <canvas id="idleItemsChart" style="width: 100%; max-height: 400px;"></canvas>
+    </div>
+    
+    <!-- Notifications Section -->
+    {% if notifications %}
+    <div style="margin-top: 20px; padding: 20px; background: rgba(13, 27, 42, 0.6); border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h3 style="margin: 0; color: white;"><i class="fas fa-bell" style="margin-right: 10px; color: #f59e0b;"></i>Notifications</h3>
+            {% if unread_count > 0 %}
+            <span style="background: #ef4444; color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; font-weight: bold;">{{ unread_count }} new</span>
+            {% endif %}
+        </div>
+        <div style="max-height: 300px; overflow-y: auto;">
+            {% for notification in notifications %}
+            <div class="notification-item {% if not notification.is_read %}unread{% endif %}" 
+                 data-notification-id="{{ notification.id }}"
+                 style="padding: 12px; margin-bottom: 10px; border-radius: 8px; background: {% if notification.is_read %}rgba(255,255,255,0.03){% else %}rgba(74, 144, 226, 0.1){% endif %}; border: 1px solid {% if notification.is_read %}rgba(255,255,255,0.1){% else %}rgba(74, 144, 226, 0.3){% endif %}; cursor: pointer; transition: all 0.3s ease;"
+                 onclick="markAsRead({{ notification.id }}, this)">
+                <div style="display: flex; justify-content: space-between; align-items: start;">
+                    <div style="flex: 1;">
+                        <p style="margin: 0 0 5px 0; font-weight: 500; color: {% if notification.type == 'success' %}#10b981{% elif notification.type == 'error' %}#ef4444{% else %}#60a5fa{% endif %}; font-size: 0.95rem;">
+                            {% if notification.type == 'success' %}✅{% elif notification.type == 'error' %}❌{% else %}📢{% endif %}
+                            {{ notification.title }}
+                        </p>
+                        <p style="margin: 0; color: #b8c7e0; font-size: 0.85rem; line-height: 1.4;">{{ notification.message }}</p>
+                        <p style="margin: 5px 0 0 0; color: #6b7280; font-size: 0.75rem;">{{ notification.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                    </div>
+                    {% if not notification.is_read %}
+                    <span style="width: 8px; height: 8px; background: #4a90e2; border-radius: 50%; margin-left: 10px; flex-shrink: 0;"></span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Stats Cards -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px;">
+    <div style="text-align: center; padding: 20px; background: rgba(74, 144, 226, 0.1); border-radius: 10px; border: 1px solid rgba(74, 144, 226, 0.3);">
+        <h3 style="color: #4a90e2; margin: 0 0 10px 0;">{{ borrowed_count }}</h3>
+        <p style="margin: 0; color: #b8c7e0;">Items Borrowed</p>
+    </div>
+    <div style="text-align: center; padding: 20px; background: rgba(74, 144, 226, 0.1); border-radius: 10px; border: 1px solid rgba(74, 144, 226, 0.3);">
+        <h3 style="color: #4a90e2; margin: 0 0 10px 0;">{{ overdue_count }}</h3>
+        <p style="margin: 0; color: #b8c7e0;">Overdue Items</p>
+    </div>
+    <div style="text-align: center; padding: 20px; background: rgba(74, 144, 226, 0.1); border-radius: 10px; border: 1px solid rgba(74, 144, 226, 0.3);">
+        <h3 style="color: #4a90e2; margin: 0 0 10px 0;">{{ my_requests|length }}</h3>
+        <p style="margin: 0; color: #b8c7e0;">Total Requests</p>
+    </div>
+    <div style="text-align: center; padding: 20px; background: rgba(74, 144, 226, 0.1); border-radius: 10px; border: 1px solid rgba(74, 144, 226, 0.3);">
+        <h3 style="color: #4a90e2; margin: 0 0 10px 0;">{{ my_requests|selectattr('status', 'equalto', 'Pending')|list|length }}</h3>
+        <p style="margin: 0; color: #b8c7e0;">Pending</p>
+    </div>
+</div>
+
+
+{% endif %}
+
+{% if user_role == 'admin' %}
 <div class="content-card">
     <h2><i class="fas fa-clock" style="margin-right: 10px; color: #4a90e2;"></i>Recent Requests</h2>
     {% if my_requests %}
@@ -42,7 +113,7 @@
                 <tr>
                     <td>{{ req.id }}</td>
                     <td>{{ req.user_id }}</td>
-                    <td>{{ req.user_name or 'Not specified' }}</td>
+                    <td>{{ req.correct_user_name or req.correct_username or req.user_name or 'Not specified' }}</td>
                     <td>{{ req.item_name }}</td>
                     <td>{{ req.item_type }}</td>
                     <td>{{ req.quantity }}</td>
@@ -93,7 +164,9 @@
         <p>No recent activity found.</p>
     {% endif %}
 </div>
+{% endif %}
 
+{% if user_role == 'admin' %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
 <script>
@@ -182,12 +255,13 @@ new Chart(statusChartCtx, {
         responsive: true,
         plugins: {
             legend: { display: false },
-            title: { display: true, text: 'Status by Quantity', color: '#b8c7e0' },
+            title: { display: true, text: 'Status by Quantity', color: '#b8c7e0', padding: { top: 10, bottom: 30 } },
             datalabels: {
                 color: '#ffffff',
                 font: { size: 14, weight: 'bold' },
                 anchor: 'end',
                 align: 'top',
+                offset: 4,
                 formatter: function(value) { return value; }
             }
         },
@@ -208,4 +282,189 @@ new Chart(statusChartCtx, {
     }
 });
 </script>
+{% endif %}
+
+<!-- Notification Scripts -->
+<script>
+function markAsRead(notificationId, element) {
+    fetch(`/mark_notification_read/${notificationId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Update visual appearance
+            element.style.background = 'rgba(255,255,255,0.03)';
+            element.style.border = '1px solid rgba(255,255,255,0.1)';
+            element.classList.remove('unread');
+            
+            // Remove the unread dot
+            const dot = element.querySelector('span[style*="border-radius: 50%"]');
+            if (dot) dot.remove();
+            
+            // Update badge count
+            const badge = document.querySelector('[style*="background: #ef4444"]');
+            if (badge) {
+                const count = parseInt(badge.textContent) - 1;
+                if (count <= 0) {
+                    badge.remove();
+                } else {
+                    badge.textContent = count + ' new';
+                }
+            }
+        }
+    })
+    .catch(error => console.error('Error marking notification as read:', error));
+}
+</script>
+
+<!-- Idle Items Chart Script -->
+{% if user_role != 'admin' %}
+<script>
+const idleItemsCtx = document.getElementById('idleItemsChart');
+if (idleItemsCtx) {
+    new Chart(idleItemsCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Hardware (Idle)', 'Software (Idle)'],
+            datasets: [{
+                label: 'Available Items',
+                data: [{{ idle_hardware }}, {{ idle_software }}],
+                backgroundColor: [
+                    'rgba(74, 144, 226, 0.7)',
+                    'rgba(74, 144, 226, 0.7)',
+                ],
+                borderColor: [
+                    'rgba(74, 144, 226, 1)',
+                    'rgba(74, 144, 226, 1)',
+                ],
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                title: { display: true, text: 'Available Items for Borrowing', color: '#b8c7e0', padding: { top: 10, bottom: 30 } },
+                datalabels: {
+                    color: '#ffffff',
+                    font: { size: 16, weight: 'bold' },
+                    anchor: 'end',
+                    align: 'top',
+                    offset: 4,
+                    formatter: function(value) { return value; }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: 'Quantity', color: '#b8c7e0' }, ticks: { color: '#b8c7e0' } },
+                x: { ticks: { color: '#b8c7e0' } }
+            },
+            onClick: function(event, elements) {
+                if (elements.length > 0) {
+                    window.location.href = '/available_items';
+                }
+            },
+            onHover: function(event, elements) {
+                event.native.target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+            }
+        }
+    });
+}
+
+// User Return Modal Functions
+function openUserReturnModal(requestId, itemName, itemType, totalQuantity) {
+    // Get current date
+    const today = new Date();
+    const formattedDate = today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    
+    // Set form values
+    document.getElementById('userReturnItemName').textContent = itemName;
+    document.getElementById('userReturnItemType').textContent = itemType;
+    document.getElementById('userReturnTotalQty').textContent = totalQuantity;
+    document.getElementById('userReturnDate').textContent = formattedDate;
+    document.getElementById('userReturnQtyInput').max = totalQuantity;
+    document.getElementById('userReturnQtyInput').value = totalQuantity;
+    
+    // Set form action (request ID is in the URL)
+    document.getElementById('userReturnForm').action = `/return_request/${requestId}`;
+    
+    // Show modal
+    document.getElementById('userReturnModal').style.display = 'block';
+}
+
+function closeUserReturnModal() {
+    document.getElementById('userReturnModal').style.display = 'none';
+    document.getElementById('userReturnForm').reset();
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('userReturnModal');
+    if (event.target === modal) {
+        closeUserReturnModal();
+    }
+}
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeUserReturnModal();
+    }
+});
+</script>
+
+<!-- User Return Modal -->
+<div id="userReturnModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
+    <div style="background: #0d1b2a; margin: 100px auto; padding: 30px; border-radius: 12px; max-width: 450px; width: 90%; border: 1px solid rgba(255,255,255,0.1); position: relative;">
+        <button onclick="closeUserReturnModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        
+        <h3 style="color: white; margin: 0 0 25px 0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px; text-align: center;">↩️ Return Item</h3>
+        
+        <form id="userReturnForm" method="POST" action="" style="color: #e2e8f0;">
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 8px; color: #60a5fa; font-weight: 500;">Username</label>
+                <div style="padding: 12px; background: rgba(255,255,255,0.05); border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+                    {{ session.get('full_name', session.get('username', 'User')) }}
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 8px; color: #60a5fa; font-weight: 500;">Item</label>
+                <div style="padding: 12px; background: rgba(255,255,255,0.05); border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+                    <span id="userReturnItemName"></span> (<span id="userReturnItemType"></span>)
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 8px; color: #60a5fa; font-weight: 500;">Total Quantity Borrowed</label>
+                <div style="padding: 12px; background: rgba(255,255,255,0.05); border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+                    <span id="userReturnTotalQty"></span>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 8px; color: #60a5fa; font-weight: 500;">Present Date</label>
+                <div style="padding: 12px; background: rgba(255,255,255,0.05); border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+                    <span id="userReturnDate"></span>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 25px;">
+                <label style="display: block; margin-bottom: 8px; color: #60a5fa; font-weight: 500;">Quantity to Return <span style="color: #ef4444;">*</span></label>
+                <input type="number" id="userReturnQtyInput" name="return_quantity" required min="1" 
+                       style="width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 1rem; box-sizing: border-box;">
+                <small style="color: #6b7280; display: block; margin-top: 5px;">Enter the number of items you are returning</small>
+            </div>
+            
+            <div style="display: flex; gap: 15px; justify-content: center;">
+                <button type="button" onclick="closeUserReturnModal()" class="btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: white; transition: all 0.3s ease; cursor: pointer;">Back</button>
+                <button type="submit" class="btn" style="padding: 6px 12px; font-size: 0.8rem; border-radius: 4px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; cursor: pointer; transition: all 0.3s ease;"> Confirm</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
 {% endblock %}

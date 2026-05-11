@@ -32,7 +32,7 @@
                     <option value="5">Days Overdue</option>
                 </select>
             </div>
-            <button type="button" id="editBtnLateReturns" onclick="toggleLateReturnEditMode()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Edit</button>
+            <button type="button" id="editBtnLateReturns" onclick="toggleLateReturnEditMode()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">Edit</button>
         </div>
         {% endif %}
     </div>
@@ -61,7 +61,7 @@
                 <td>{{ record.expected_return_date }}</td>
                 <td style="color: #9ca3af; font-weight: bold;">{{ record.days_overdue }}</td>
                 <td class="actions-col" style="display: none;">
-                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; border-radius: 6px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5); color: white; display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; cursor: pointer;"
+                    <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; cursor: pointer;"
                         onclick="showDeleteModal('record', {{ record.id }}, '{{ record.user_name|default(record.user_id) }}', '{{ record.item_name }}')">
                         Delete
                     </button>
@@ -87,13 +87,13 @@
             <div>
                 <h3 style="color: white; margin: 0;"><i class="fas fa-exclamation-triangle" style="margin-right: 10px; color: #4a90e2;"></i>Overdue Requests</h3>
                 <small style="color: #94a3b8; display: flex; align-items: center; gap: 8px; margin-top: 5px;">
-                    <span style="color: #22c55e;"><i class="fas fa-robot"></i> Automated reminders enabled</span>
+                    <span style="color: #94a3b8;"><i class="fas fa-robot"></i> Automated reminders enabled</span>
                     <span style="color: #64748b;">|</span>
                     <span>Daily check at 09:00</span>
                 </small>
             </div>
             <div style="display: flex; align-items: center; gap: 10px;">
-                <button type="button" id="actionBtn" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;"
+                <button type="button" id="actionBtn" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;"
                     onclick="return handleActionButton(event);">
                     <i class="fas fa-envelope"></i> Send Reminders
                 </button>
@@ -125,7 +125,7 @@
                 <td>{{ request.expected_return_date }}</td>
                 <td style="color: #9ca3af; font-weight: bold;">{{ request.days_overdue }}</td>
                 <td>{% if request.email_address %}{{ request.email_address }}{% else %}<span style="color: #ef4444;">No email</span>{% endif %}</td>
-                <td>{% if request.reminder_sent and request.reminder_sent > 0 %}<span style="color: #22c55e;"><i class="fas fa-check"></i> {{ request.reminder_sent }}</span>{% else %}<span style="color: #6b7280;">No</span>{% endif %}</td>
+                <td>{% if request.reminder_sent and request.reminder_sent > 0 %}<span style="color: #94a3b8;"><i class="fas fa-check"></i> {{ request.reminder_sent }}</span>{% else %}<span style="color: #6b7280;">No</span>{% endif %}</td>
                 <td>{% if request.last_reminder_date %}{{ request.last_reminder_date.strftime('%Y-%m-%d') if request.last_reminder_date else 'N/A' }}{% else %}<span style="color: #6b7280;">-</span>{% endif %}</td>
             </tr>
             {% endfor %}
@@ -149,15 +149,15 @@ function toggleLateReturnEditMode() {
     });
     
     if (isEditMode) {
-        // Entering edit mode - change to sky blue "Back" button
+        // Entering edit mode - change to gray "Back" button
         btn.textContent = 'Back';
-        btn.style.background = 'linear-gradient(135deg, #4a90e2 0%, #357abd 100%)';
-        btn.style.border = '1px solid rgba(74, 144, 226, 0.5)';
-    } else {
-        // Exiting edit mode - reset to gray "Edit" button
-        btn.textContent = 'Edit';
         btn.style.background = 'rgba(255,255,255,0.1)';
         btn.style.border = '1px solid rgba(255,255,255,0.2)';
+    } else {
+        // Exiting edit mode - reset to dark blue "Edit" button
+        btn.textContent = 'Edit';
+        btn.style.background = 'rgba(74, 144, 226, 0.2)';
+        btn.style.border = '1px solid rgba(74, 144, 226, 0.5)';
     }
 }
 
@@ -252,8 +252,8 @@ function handleActionButton(event) {
         allCheckboxes.forEach(cb => cb.checked = false);
         if (selectAllHeader) selectAllHeader.checked = false;
         
-        // Change button to sky blue color
-        actionBtn.style.background = 'linear-gradient(135deg, #4a90e2 0%, #357abd 100%)';
+        // Change button to dark blue color
+        actionBtn.style.background = 'rgba(74, 144, 226, 0.2)';
         actionBtn.style.border = '1px solid rgba(74, 144, 226, 0.5)';
         
         // Prevent any form submission
@@ -286,9 +286,9 @@ function resetReminderMode() {
     checkboxes.forEach(cb => cb.checked = false);
     if (selectAllHeader) selectAllHeader.checked = false;
     
-    // Reset button to gray color
-    actionBtn.style.background = 'rgba(255,255,255,0.1)';
-    actionBtn.style.border = '1px solid rgba(255,255,255,0.2)';
+    // Reset button to dark blue color
+    actionBtn.style.background = 'rgba(74, 144, 226, 0.2)';
+    actionBtn.style.border = '1px solid rgba(74, 144, 226, 0.5)';
 }
 
 // Validate that at least one item is selected before sending reminders
@@ -431,7 +431,7 @@ document.addEventListener('keydown', function(event) {
         
         <!-- Footer -->
         <div style="padding: 20px 25px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: center;">
-            <button type="button" onclick="closeWarningModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+            <button type="button" onclick="closeWarningModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
                 <i class="fas fa-check"></i> Got it
             </button>
         </div>
@@ -471,7 +471,7 @@ document.addEventListener('keydown', function(event) {
             <button type="button" onclick="closeReminderModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
                 <i class="fas fa-times"></i> Cancel
             </button>
-            <button type="button" onclick="confirmSendReminders()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+            <button type="button" onclick="confirmSendReminders()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
                 <i class="fas fa-paper-plane"></i> Send Reminders
             </button>
         </div>
@@ -482,9 +482,9 @@ document.addEventListener('keydown', function(event) {
 <div id="deleteModal" style="display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(4px);">
     <div style="background: linear-gradient(135deg, #1a2b4b 0%, #243658 100%); margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); animation: modalSlideIn 0.3s ease;">
         <!-- Header -->
-        <div style="background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(239, 68, 68, 0.1) 100%); padding: 20px; border-radius: 12px 12px 0 0; border-bottom: 1px solid rgba(239, 68, 68, 0.3);">
+        <div style="background: linear-gradient(135deg, rgba(74, 144, 226, 0.2) 0%, rgba(74, 144, 226, 0.1) 100%); padding: 20px; border-radius: 12px 12px 0 0; border-bottom: 1px solid rgba(74, 144, 226, 0.3);">
             <div style="display: flex; align-items: center; gap: 10px;">
-                <i class="fas fa-exclamation-triangle" style="color: #ef4444; font-size: 1.5rem;"></i>
+                <i class="fas fa-exclamation-triangle" style="color: #60a5fa; font-size: 1.5rem;"></i>
                 <h3 id="deleteModalTitle" style="color: white; margin: 0; font-size: 1.2rem;">Confirm Delete</h3>
             </div>
         </div>
@@ -494,7 +494,7 @@ document.addEventListener('keydown', function(event) {
             <p id="deleteModalMessage" style="color: #b8c7e0; margin: 0 0 15px 0; font-size: 1rem; line-height: 1.5;">
                 Are you sure you want to delete this?
             </p>
-            <div id="deleteItemBox" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 5px; color: white; font-weight: 600; font-size: 0.95rem;">
+            <div id="deleteItemBox" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 12px; margin-bottom: 5px; color: white; font-weight: 600; font-size: 0.95rem;">
             </div>
             <p style="color: #94a3b8; margin: 15px 0 0 0; font-size: 0.85rem;">
                 <i class="fas fa-info-circle" style="margin-right: 5px;"></i>
@@ -504,10 +504,10 @@ document.addEventListener('keydown', function(event) {
         
         <!-- Footer -->
         <div style="padding: 20px 25px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end; gap: 12px;">
-            <button type="button" onclick="closeDeleteModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+            <button type="button" onclick="closeDeleteModal()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
                 <i class="fas fa-times"></i> Cancel
             </button>
-            <button type="button" onclick="confirmDelete()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(239, 68, 68, 0.8); border: 1px solid rgba(239, 68, 68, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+            <button type="button" onclick="confirmDelete()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 8px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
                 <i class="fas fa-trash"></i> Delete
             </button>
         </div>

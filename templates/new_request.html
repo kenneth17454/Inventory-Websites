@@ -1,0 +1,1156 @@
+{% extends "base.html" %}
+
+{% block title %}New Request - Actutek Inventory System{% endblock %}
+
+{% block page_title %}New Borrow Request{% endblock %}
+
+{% block content %}
+
+<!-- Initial Card - Click to Start (Matches Admin Design 100%) -->
+<div id="startCard" class="content-card" style="text-align: center; padding: 40px; cursor: pointer; transition: all 0.3s ease;" onclick="openRequestModal()" onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='0 10px 40px rgba(74, 144, 226, 0.3)';" onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none';">
+    <div style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, rgba(74, 144, 226, 0.3) 0%, rgba(16, 185, 129, 0.3) 100%); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
+        <i class="fas fa-plus" style="color: #4a90e2; font-size: 36px;"></i>
+    </div>
+    <h3 style="color: white; margin: 0 0 10px 0;">Create New Request</h3>
+    <p style="color: #b8c7e0; margin: 0; font-size: 0.95rem;">Click here to start a new inventory request</p>
+</div>
+
+<!-- Multi-Step Request Modal (Hidden Initially) -->
+<div id="requestModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
+    <div style="background: #0d1b2a; margin: 50px auto; max-width: 900px; width: 90%; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); overflow: hidden; position: relative;">
+        
+        <!-- Close Button -->
+        <button onclick="closeRequestModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: #b8c7e0; font-size: 24px; cursor: pointer; z-index: 10;" title="Close">&times;</button>
+        
+        <!-- Header -->
+        <div style="background: rgba(74, 144, 226, 0.2); padding: 20px 25px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(74, 144, 226, 0.2); display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-file-alt" style="color: #4a90e2; font-size: 18px;"></i>
+                </div>
+                <div>
+                    <h3 style="color: white; margin: 0; font-size: 1.1rem; font-weight: 600;">New Request</h3>
+                    <p style="color: #94a3b8; margin: 0; font-size: 0.8rem;">Fill in all sections to submit your request</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step Navigation -->
+        <div style="padding: 15px 25px; background: rgba(0,0,0,0.2); border-bottom: 1px solid rgba(255,255,255,0.05);">
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+                <div class="step-indicator active" data-step="1" style="background: rgba(74, 144, 226, 0.3); border: 1px solid rgba(74, 144, 226, 0.5); border-radius: 6px; padding: 12px 8px; text-align: center; cursor: pointer; transition: all 0.3s;">
+                    <i class="fas fa-user" style="color: #4a90e2; font-size: 16px; margin-bottom: 4px; display: block;"></i>
+                    <span style="color: white; font-weight: 600; font-size: 0.75rem;">User Info</span>
+                </div>
+                <div class="step-indicator" data-step="2" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 12px 8px; text-align: center; cursor: pointer; transition: all 0.3s;">
+                    <i class="fas fa-file-alt" style="color: #b8c7e0; font-size: 16px; margin-bottom: 4px; display: block;"></i>
+                    <span style="color: #b8c7e0; font-size: 0.75rem;">Request Info</span>
+                </div>
+                <div class="step-indicator" data-step="3" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 12px 8px; text-align: center; cursor: pointer; transition: all 0.3s;">
+                    <i class="fas fa-box" style="color: #b8c7e0; font-size: 16px; margin-bottom: 4px; display: block;"></i>
+                    <span style="color: #b8c7e0; font-size: 0.75rem;">Item Info</span>
+                </div>
+                <div class="step-indicator" data-step="4" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 12px 8px; text-align: center; cursor: pointer; transition: all 0.3s;">
+                    <i class="fas fa-signature" style="color: #b8c7e0; font-size: 16px; margin-bottom: 4px; display: block;"></i>
+                    <span style="color: #b8c7e0; font-size: 0.75rem;">Signature</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Content -->
+        <form method="POST" action="{{ url_for('new_request') }}" id="requestForm" style="padding: 25px;">
+        
+        <!-- Step 1: User Information -->
+        <div class="form-step active" data-step="1">
+            <div style="border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; margin-bottom: 20px; background: rgba(26, 43, 75, 0.5);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                    <h4 style="color: #60a5fa; margin: 0;">
+                        <i class="fas fa-user"></i> User Information
+                    </h4>
+                    <small id="user_info_warning" style="color: #4a90e2; display: none;"><i class="fas fa-exclamation-circle"></i> Please fill in all required fields</small>
+                </div>
+            
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Your User ID <span style="color: #4a90e2;">*</span></label>
+                    <input type="text" name="user_id" id="user_id" value="{{ session.user_id }}" readonly
+                           style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Your Name</label>
+                    <input type="text" name="user_name" id="user_name" value="{{ session.full_name or session.username }}" readonly
+                           style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Your Department <span style="color: #4a90e2;">*</span></label>
+                    <input type="text" name="user_department" id="user_department" required
+                           placeholder="Enter your department (e.g., IT, HR, Finance)"
+                           value="{{ user_department or '' }}"
+                           style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: {% if user_department %}#0d1b2a{% else %}#1a2b4b{% endif %}; color: white; font-size: 0.9rem;"
+                           {% if user_department %}readonly{% endif %}>
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Email Address (Gmail only) <span style="color: #4a90e2;">*</span></label>
+                    <input type="email" name="email_address" id="email_address" required
+                           placeholder="example@gmail.com"
+                           value="{{ user_email or '' }}"
+                           style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: {% if user_email %}#0d1b2a{% else %}#1a2b4b{% endif %}; color: white; font-size: 0.9rem;"
+                           {% if user_email %}readonly{% endif %}>
+                </div>
+                
+                <div style="text-align: center; margin-top: 20px;">
+                    <button type="button" onclick="validateAndShowRequestInfoSection()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">
+                        Continue
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 2: Request Information -->
+        <div class="form-step" data-step="2" style="display: none;">
+            <div style="border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; margin-bottom: 20px; background: rgba(26, 43, 75, 0.5);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                    <h4 style="color: #60a5fa; margin: 0;">
+                        <i class="fas fa-file-alt"></i> Request Information
+                    </h4>
+                    <small id="request_info_warning" style="color: #ef4444; display: none;">*Please fill in all required fields</small>
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Request Type</label>
+                    <input type="text" value="Borrowed" readonly
+                           style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;">
+                    <input type="hidden" name="request_type" id="request_type" value="borrowed">
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Date of Request</label>
+                    <input type="date" name="date_of_request" id="date_of_request" readonly
+                           style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem;">
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Expected Return Date</label>
+                    <input type="date" name="expected_return_date" id="expected_return_date"
+                           style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;">
+                    <small style="color: #6b7280; display: block; margin-top: 5px;">Press Spacebar to View Virtual Calendar</small>
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Purpose</label>
+                    <textarea name="notes" id="notes" rows="3" required
+                              placeholder="Explain why you need this item..."
+                              style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem; resize: vertical;"></textarea>
+                </div>
+                
+                <div style="display: flex; justify-content: space-between; margin-top: 20px;">
+                    <button type="button" onclick="showStep(1)" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </button>
+                    <button type="button" onclick="validateAndShowItemSection()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2) ; border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px;">
+                        Continue
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 3: Item Information -->
+        <div class="form-step" data-step="3" style="display: none;">
+            <div id="items-container">
+                <div class="item-row" style="border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; margin-bottom: 20px; background: rgba(26, 43, 75, 0.5);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                        <h4 style="color: #60a5fa; margin: 0;">
+                            <i class="fas fa-box"></i> Item Information
+                        </h4>
+                        <small class="item-info-warning" style="color: #ef4444; display: none;">*Please fill in all required fields</small>
+                        <small class="quantity-error-warning" style="color: #ef4444; display: none;"></small>
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Source Department <span style="color: #ef4444;">*</span></label>
+                        <select name="originating_dept[]" class="dept-select" required
+                                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                                onchange="updateItemsForRow(this)">
+                            <option value="">-- Select Department --</option>
+                            {% for dept in source_departments %}
+                            <option value="{{ dept }}">{{ dept }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Item Name <span style="color: #ef4444;">*</span></label>
+                        <select name="item_name[]" class="item-name-select" required
+                                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                                onchange="updateItemTypeAndQuantity(this)">
+                            <option value="">-- Select Department First --</option>
+                        </select>
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Item Type <span style="color: #ef4444;">*</span></label>
+                        <select name="item_type[]" class="item-type-select" required
+                                style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                                onchange="updateQuantityForType(this)">
+                            <option value="">-- Select Item First --</option>
+                        </select>
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Available Quantity</label>
+                        <input type="text" class="available-quantity" readonly
+                               style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;"
+                               value="-- Select Item First --">
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Quantity <span style="color: #ef4444;">*</span></label>
+                        <input type="number" name="quantity[]" class="quantity-input" required min="1"
+                               style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                               placeholder="Enter quantity..." onchange="updateAvailableQuantityDisplay(this.closest('.item-row'));">
+                        <small class="qty-hint" style="color: #6b7280; display: block; margin-top: 5px;">Select item type to see max available</small>
+                    </div>
+                    
+                    <div class="remove-item-btn" style="margin-bottom: 15px; display: none;">
+                        <button type="button" onclick="removeItemRow(this)" style="padding: 8px 12px; border-radius: 6px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.3); color: white; cursor: pointer; transition: all 0.3s ease;">
+                            <i class="fas fa-trash"></i> Remove Item
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; margin-bottom: 20px;">
+                <button type="button" onclick="showStep(2)" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="fas fa-arrow-left"></i> Back
+                </button>
+                <button type="button" onclick="addItemRow()" style="padding: 10px 16px; border-radius: 6px; background: rgba(37, 99, 235, 0.2); border: 1px solid rgba(37, 99, 235, 0.3); color: white; cursor: pointer; transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="fas fa-plus"></i> Add Another Item
+                </button>
+                <button type="button" onclick="validateAndShowSignatureSection()" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px;">
+                    Continue
+                </button>
+            </div>
+        </div>
+
+        <!-- Step 4: Signature -->
+        <div class="form-step" data-step="4" style="display: none;">
+            <div style="border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; margin-bottom: 20px; background: rgba(26, 43, 75, 0.5);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                    <h4 style="color: #60a5fa; margin: 0;">
+                        <i class="fas fa-signature"></i> Digital Signature
+                    </h4>
+                    <small id="signature_warning" style="color: #ef4444; display: none;">*Please provide your signature</small>
+                </div>
+                
+                <p style="color: #b8c7e0; margin-bottom: 15px; font-size: 0.9rem;">Please sign below to confirm your request. Your signature will be stored with the request.</p>
+                
+                <div style="background: white; border-radius: 8px; padding: 10px; margin-bottom: 15px; display: flex; justify-content: center;">
+                    <canvas id="signatureCanvas" width="600" height="200" style="border: 2px dashed #ccc; border-radius: 4px; cursor: crosshair; max-width: 100%;"></canvas>
+                </div>
+                
+                <input type="hidden" name="signature_data" id="signature_data">
+                
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <button type="button" onclick="showStep(3)" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </button>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="button" onclick="clearSignature()" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: white; cursor: pointer;">
+                            <i class="fas fa-eraser"></i> 
+                        </button>
+                        <button type="button" onclick="previewRequest()" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); border-radius: 6px; color: white; cursor: pointer;">
+                            <i class="fas fa-eye"></i> 
+                        </button>
+                    </div>
+                    <button type="submit" class="btn" style="padding: 8px 16px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px;">
+                        Submit Request
+                    </button>
+                </div>
+            </div>
+        </div>
+        </form>
+    </div>
+</div>
+
+<div id="signatureModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center;">
+    <div style="background: #0d1b2a; border: 1px solid rgba(0, 0, 0, 0.5); border-radius: 12px; padding: 30px; max-width: 400px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center; position: relative;">
+        <button onclick="closeSignatureModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 24px; cursor: pointer;">&times;</button>
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.2) ; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 2px solid rgba(74, 144, 226, 0.5);">
+            <i class="fas fa-exclamation-triangle" style="font-size: 28px; color: #b8c7e0;"></i>
+        </div>
+        
+        <h3 style="color: white; margin: 0 0 10px 0; font-size: 1.25rem;">Signature Required</h3>
+        <p style="color: #b8c7e0; margin: 0 0 25px 0; font-size: 0.95rem;">Please provide your signature first.</p>
+        
+        <button onclick="closeSignatureModal()" style="padding: 10px 30px; font-size: 0.95rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: #b8c7e0; cursor: pointer; transition: all 0.3s ease; font-weight: 600;">
+            OK
+        </button>
+    </div>
+</div>
+
+<div id="previewSignatureModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center;">
+    <div style="background: #0d1b2a; border: 1px solid rgba(0, 0, 0, 0.5); border-radius: 12px; padding: 30px; max-width: 400px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center; position: relative;">
+        <button onclick="closePreviewSignatureModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 24px; cursor: pointer;">&times;</button>
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.15); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 2px solid rgba(74, 144, 226, 0.3);">
+            <i class="fas fa-info-circle" style="font-size: 28px; color: #4a90e2;"></i>
+        </div>
+        
+        <h3 style="color: white; margin: 0 0 10px 0; font-size: 1.25rem;">Signature Required</h3>
+        <p style="color: #b8c7e0; margin: 0 0 25px 0; font-size: 0.95rem;">Please provide your signature first before previewing your request.</p>
+        
+        <button onclick="closePreviewSignatureModal()" style="padding: 10px 30px; font-size: 0.95rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: #4a90e2; cursor: pointer; transition: all 0.3s ease; font-weight: 600;">
+            OK
+        </button>
+    </div>
+</div>
+
+<div id="previewModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center;">
+    <div style="background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); border-radius: 12px; padding: 30px; max-width: 500px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center; position: relative;">
+        <button onclick="closePreviewModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 24px; cursor: pointer;">&times;</button>
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 2px solid rgba(74, 144, 226, 0.5);">
+            <i class="fas fa-eye" style="font-size: 28px; color: #b8c7e0;"></i>
+        </div>
+        
+        <h3 style="color: white; margin: 0 0 10px 0; font-size: 1.25rem;">Request Preview</h3>
+        <div id="previewContent" style="color: #b8c7e0; margin: 0 0 25px 0; font-size: 0.95rem; text-align: left; white-space: pre-line; line-height: 1.6; background: rgba(15, 23, 42, 0.3); padding: 15px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);"></div>
+        
+        <button onclick="closePreviewModal()" style="padding: 10px 30px; font-size: 0.95rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2) ; border: 1px solid rgba(74, 144, 226, 0.5); color: #b8c7e0; cursor: pointer; transition: all 0.3s ease; font-weight: 600;">
+            Close
+        </button>
+    </div>
+</div>
+
+<!-- How It Works Info -->
+<div class="content-card" style="background: #0d1b2a; border: 1px solid rgba(74, 144, 226, 0.3); margin-top: 20px;">
+    <h3 style="color: white; margin-bottom: 10px;"><i class="fas fa-info-circle" style="margin-right: 8px; color: #4a90e2;"></i>How It Works</h3>
+    <ul style="color: #b8c7e0; margin: 0; padding-left: 20px;">
+        <li>Complete all 4 steps to submit your request</li>
+        <li>Admin will review and approve/reject your request</li>
+        <li>Once approved, you can pick up the item from the inventory</li>
+        <li>To return items, go to My Pending Requests. Under My Borrowed Items, click Return Items.</li>
+        <li>Your request will appear under Return Pending Approval for admin review.</li>
+        <li>Once approved and all items are returned, they will be removed from My Borrowed Items and Return Pending Approval.</li>
+    </ul>
+</div>
+
+<script>
+// Modal functions
+function openRequestModal() {
+    document.getElementById('startCard').style.display = 'none';
+    document.getElementById('requestModal').style.display = 'block';
+    document.body.style.overflow = 'hidden';
+}
+
+function closeRequestModal() {
+    document.getElementById('requestModal').style.display = 'none';
+    document.getElementById('startCard').style.display = 'block';
+    document.body.style.overflow = 'auto';
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('requestModal');
+    if (event.target == modal) {
+        closeRequestModal();
+    }
+}
+
+// Set today's date as default
+document.getElementById('date_of_request').valueAsDate = new Date();
+
+// Step navigation
+function nextStep(step) {
+    // Validate current step before proceeding
+    if (!validateStep(step - 1)) {
+        return;
+    }
+    
+    document.querySelectorAll('.form-step').forEach(s => s.style.display = 'none');
+    document.querySelector(`.form-step[data-step="${step}"]`).style.display = 'block';
+    
+    document.querySelectorAll('.step-indicator').forEach(ind => {
+        ind.style.background = 'rgba(255,255,255,0.05)';
+        ind.style.border = '1px solid rgba(255,255,255,0.1)';
+        ind.querySelector('i').style.color = '#b8c7e0';
+        ind.querySelector('span').style.color = '#b8c7e0';
+        ind.querySelector('span').style.fontWeight = 'normal';
+    });
+    
+    document.querySelector(`.step-indicator[data-step="${step}"]`).style.background = 'rgba(74, 144, 226, 0.3)';
+    document.querySelector(`.step-indicator[data-step="${step}"]`).style.border = '1px solid rgba(74, 144, 226, 0.5)';
+    document.querySelector(`.step-indicator[data-step="${step}"] i`).style.color = '#4a90e2';
+    document.querySelector(`.step-indicator[data-step="${step}"] span`).style.color = 'white';
+    document.querySelector(`.step-indicator[data-step="${step}"] span`).style.fontWeight = '600';
+}
+
+function prevStep(step) {
+    document.querySelectorAll('.form-step').forEach(s => s.style.display = 'none');
+    document.querySelector(`.form-step[data-step="${step}"]`).style.display = 'block';
+    
+    document.querySelectorAll('.step-indicator').forEach(ind => {
+        ind.style.background = 'rgba(255,255,255,0.05)';
+        ind.style.border = '1px solid rgba(255,255,255,0.1)';
+        ind.querySelector('i').style.color = '#b8c7e0';
+        ind.querySelector('span').style.color = '#b8c7e0';
+        ind.querySelector('span').style.fontWeight = 'normal';
+    });
+    
+    document.querySelector(`.step-indicator[data-step="${step}"]`).style.background = 'rgba(74, 144, 226, 0.3)';
+    document.querySelector(`.step-indicator[data-step="${step}"]`).style.border = '1px solid rgba(74, 144, 226, 0.5)';
+    document.querySelector(`.step-indicator[data-step="${step}"] i`).style.color = '#4a90e2';
+    document.querySelector(`.step-indicator[data-step="${step}"] span`).style.color = 'white';
+    document.querySelector(`.step-indicator[data-step="${step}"] span`).style.fontWeight = '600';
+}
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeRequestModal();
+    }
+});
+
+function validateStep(step) {
+    const currentStep = document.querySelector(`.form-step[data-step="${step}"]`);
+    const requiredFields = currentStep.querySelectorAll('[required]');
+    let valid = true;
+    
+    requiredFields.forEach(field => {
+        if (!field.value.trim()) {
+            field.style.border = '1px solid #ef4444';
+            valid = false;
+        } else {
+            field.style.border = '1px solid rgba(255,255,255,0.2)';
+        }
+    });
+    
+    if (!valid) {
+        alert('Please fill in all required fields before continuing.');
+    }
+    
+    return valid;
+}
+
+// Admin-style validation functions
+function showStep(step) {
+    document.querySelectorAll('.form-step').forEach(s => s.style.display = 'none');
+    document.querySelector(`.form-step[data-step="${step}"]`).style.display = 'block';
+    
+    document.querySelectorAll('.step-indicator').forEach(ind => {
+        ind.style.background = 'rgba(255,255,255,0.05)';
+        ind.style.border = '1px solid rgba(255,255,255,0.1)';
+        ind.querySelector('i').style.color = '#b8c7e0';
+        ind.querySelector('span').style.color = '#b8c7e0';
+        ind.querySelector('span').style.fontWeight = 'normal';
+    });
+    
+    const activeIndicator = document.querySelector(`.step-indicator[data-step="${step}"]`);
+    if (activeIndicator) {
+        activeIndicator.style.background = 'rgba(74, 144, 226, 0.3)';
+        activeIndicator.style.border = '1px solid rgba(74, 144, 226, 0.5)';
+        activeIndicator.querySelector('i').style.color = '#4a90e2';
+        activeIndicator.querySelector('span').style.color = 'white';
+        activeIndicator.querySelector('span').style.fontWeight = '600';
+    }
+}
+
+function validateAndShowRequestInfoSection() {
+    const department = document.getElementById('user_department').value.trim();
+    const email = document.getElementById('email_address').value.trim();
+    const warning = document.getElementById('user_info_warning');
+    
+    // Check if email ends with @gmail.com
+    const gmailPattern = /@gmail\.com$/i;
+    
+    if (!department || !email) {
+        warning.style.display = 'block';
+        warning.innerHTML = '<i class="fas fa-exclamation-circle"></i> Please fill in all required fields';
+    } else if (!gmailPattern.test(email)) {
+        warning.style.display = 'block';
+        warning.innerHTML = '<i class="fas fa-exclamation-circle"></i> *Please use a Gmail address (ending with @gmail.com)';
+        document.getElementById('email_address').style.border = '1px solid #ef4444';
+    } else {
+        warning.style.display = 'none';
+        document.getElementById('email_address').style.border = '1px solid rgba(255,255,255,0.2)';
+        showStep(2);
+    }
+}
+
+function validateAndShowItemSection() {
+    const notes = document.getElementById('notes').value.trim();
+    const warning = document.getElementById('request_info_warning');
+    
+    if (!notes) {
+        warning.style.display = 'block';
+    } else {
+        warning.style.display = 'none';
+        showStep(3);
+    }
+}
+
+function validateAndShowSignatureSection() {
+    const container = document.getElementById('items-container');
+    const rows = container.querySelectorAll('.item-row');
+    let isValid = true;
+    let hasItems = false;
+    
+    // Clear all previous quantity error warnings
+    rows.forEach(row => {
+        const qtyErrorWarning = row.querySelector('.quantity-error-warning');
+        if (qtyErrorWarning) {
+            qtyErrorWarning.style.display = 'none';
+            qtyErrorWarning.textContent = '';
+        }
+    });
+    
+    rows.forEach((row, index) => {
+        const dept = row.querySelector('.dept-select').value.trim();
+        const itemName = row.querySelector('.item-name-select').value.trim();
+        const itemType = row.querySelector('.item-type-select').value.trim();
+        const qty = row.querySelector('.quantity-input').value.trim();
+        const warning = row.querySelector('.item-info-warning');
+        const qtyErrorWarning = row.querySelector('.quantity-error-warning');
+        
+        if (!dept || !itemName || !itemType || !qty) {
+            isValid = false;
+            if (warning) warning.style.display = 'block';
+        } else {
+            if (warning) warning.style.display = 'none';
+            hasItems = true;
+            
+            // Check if quantity exceeds available stock
+            const enteredQty = parseInt(qty) || 0;
+            const remainingQty = getRemainingQuantity(dept, itemName, itemType, row);
+            
+            if (enteredQty > remainingQty) {
+                isValid = false;
+                if (qtyErrorWarning) {
+                    qtyErrorWarning.textContent = `*Quantity exceeds available stock for Item #${index + 1}`;
+                    qtyErrorWarning.style.display = 'block';
+                }
+            }
+        }
+    });
+    
+    if (!isValid || !hasItems) {
+        // Show warning on the first row if any row is invalid
+        const firstWarning = rows[0]?.querySelector('.item-info-warning');
+        if (firstWarning) firstWarning.style.display = 'block';
+    } else {
+        // Hide all warnings
+        rows.forEach(row => {
+            const warning = row.querySelector('.item-info-warning');
+            if (warning) warning.style.display = 'none';
+        });
+        showStep(4);
+    }
+}
+
+// Store idle items data from backend
+const idleItemsByDept = {% if idle_items_by_dept %}{{ idle_items_by_dept | tojson | safe }}{% else %}{}{% endif %};
+
+// Cascading dropdown functions for Item Information - Admin Style
+function getRemainingQuantity(dept, itemName, itemType, currentRow) {
+    if (!dept || !itemName || !itemType || !idleItemsByDept[dept]) return 0;
+    
+    const items = idleItemsByDept[dept];
+    const matchingItem = items.find(i => i.item_name === itemName && i.item_type === itemType);
+    
+    if (!matchingItem) return 0;
+    
+    let totalStock = matchingItem.quantity;
+    
+    // Subtract quantities already entered in other rows for the same item
+    const container = document.getElementById('items-container');
+    const allRows = container.querySelectorAll('.item-row');
+    
+    allRows.forEach(row => {
+        // Skip the current row
+        if (row === currentRow) return;
+        
+        const rowDept = row.querySelector('.dept-select')?.value;
+        const rowItem = row.querySelector('.item-name-select')?.value;
+        const rowType = row.querySelector('.item-type-select')?.value;
+        const rowQty = parseInt(row.querySelector('.quantity-input')?.value) || 0;
+        
+        // If this row has the same dept, item, and type, subtract its quantity
+        if (rowDept === dept && rowItem === itemName && rowType === itemType) {
+            totalStock -= rowQty;
+        }
+    });
+    
+    return Math.max(0, totalStock);
+}
+
+function updateItemsForRow(deptSelect) {
+    const itemRow = deptSelect.closest('.item-row');
+    const itemNameSelect = itemRow.querySelector('.item-name-select');
+    const itemTypeSelect = itemRow.querySelector('.item-type-select');
+    const availableQtyInput = itemRow.querySelector('.available-quantity');
+    const quantityInput = itemRow.querySelector('.quantity-input');
+    const qtyHint = itemRow.querySelector('.qty-hint');
+    const selectedDept = deptSelect.value;
+    
+    // Reset all dependent fields when department changes
+    itemNameSelect.innerHTML = '<option value="">-- Select Item --</option>';
+    itemTypeSelect.innerHTML = '<option value="">-- Select Item First --</option>';
+    availableQtyInput.value = '-- Select Item First --';
+    quantityInput.value = '';
+    quantityInput.placeholder = 'Enter quantity...';
+    quantityInput.disabled = false;
+    quantityInput.style.background = '#1a2b4b';
+    quantityInput.style.cursor = 'text';
+    if (qtyHint) {
+        qtyHint.textContent = 'Select item type to see max available';
+        qtyHint.style.color = '#6b7280';
+    }
+    
+    if (selectedDept && idleItemsByDept[selectedDept]) {
+        const items = idleItemsByDept[selectedDept];
+        const uniqueItems = [...new Set(items.map(item => item.item_name))];
+        uniqueItems.forEach(itemName => {
+            // Check if any type of this item has remaining quantity
+            const itemTypes = [...new Set(items.filter(i => i.item_name === itemName).map(i => i.item_type))];
+            const hasRemainingStock = itemTypes.some(type => getRemainingQuantity(selectedDept, itemName, type, itemRow) > 0);
+            
+            // Only add item if it has available quantity
+            if (hasRemainingStock) {
+                const option = document.createElement('option');
+                option.value = itemName;
+                option.textContent = itemName;
+                itemNameSelect.appendChild(option);
+            }
+        });
+    }
+}
+
+function updateItemTypeAndQuantity(selectElement) {
+    const itemRow = selectElement.closest('.item-row');
+    const itemNameSelect = itemRow.querySelector('.item-name-select');
+    const itemTypeSelect = itemRow.querySelector('.item-type-select');
+    const availableQtyInput = itemRow.querySelector('.available-quantity');
+    const quantityInput = itemRow.querySelector('.quantity-input');
+    const qtyHint = itemRow.querySelector('.qty-hint');
+    const deptSelect = itemRow.querySelector('.dept-select');
+    
+    const selectedDept = deptSelect.value;
+    const selectedItem = itemNameSelect.value;
+    
+    itemTypeSelect.innerHTML = '<option value="">-- Select Type --</option>';
+    availableQtyInput.value = '-- Select Type First --';
+    
+    if (selectedDept && selectedItem && idleItemsByDept[selectedDept]) {
+        const items = idleItemsByDept[selectedDept];
+        const matchingItems = items.filter(i => i.item_name === selectedItem);
+        const uniqueTypes = [...new Set(matchingItems.map(item => item.item_type))];
+        
+        uniqueTypes.forEach(type => {
+            if (type) {
+                const option = document.createElement('option');
+                option.value = type;
+                option.textContent = type;
+                itemTypeSelect.appendChild(option);
+            }
+        });
+        
+        if (uniqueTypes.length === 1) {
+            itemTypeSelect.value = uniqueTypes[0];
+            updateQuantityForType(itemTypeSelect);
+        }
+    }
+}
+
+// Item types that require unique identifiers (max quantity = 1)
+const uniqueIdentifierTypes = ['Laptop', 'System Unit', 'Computer (Desktop)'];
+
+function updateQuantityForType(selectElement) {
+    const itemRow = selectElement.closest('.item-row');
+    const itemNameSelect = itemRow.querySelector('.item-name-select');
+    const itemTypeSelect = itemRow.querySelector('.item-type-select');
+    const availableQtyInput = itemRow.querySelector('.available-quantity');
+    const quantityInput = itemRow.querySelector('.quantity-input');
+    const qtyHint = itemRow.querySelector('.qty-hint');
+    const deptSelect = itemRow.querySelector('.dept-select');
+    
+    const selectedDept = deptSelect.value;
+    const selectedItem = itemNameSelect.value;
+    const selectedType = itemTypeSelect.value;
+    
+    // Check if this item type requires unique identifier (max 1 quantity)
+    const requiresUniqueId = uniqueIdentifierTypes.includes(selectedType);
+    
+    if (selectedDept && selectedItem && selectedType && idleItemsByDept[selectedDept]) {
+        const remainingQuantity = getRemainingQuantity(selectedDept, selectedItem, selectedType, itemRow);
+        
+        // For unique identifier types, max quantity is always 1
+        const effectiveMax = requiresUniqueId ? Math.min(1, remainingQuantity) : remainingQuantity;
+        
+        availableQtyInput.value = remainingQuantity;
+        if (qtyHint) {
+            if (requiresUniqueId) {
+                qtyHint.textContent = `⚠️ ${selectedType} requires unique identifier - Maximum: 1`;
+                qtyHint.style.color = '#f59e0b';
+            } else {
+                qtyHint.textContent = `Maximum available: ${remainingQuantity}`;
+                qtyHint.style.color = remainingQuantity > 0 ? '#6b7280' : '#ef4444';
+            }
+        }
+
+        if (remainingQuantity === 0) {
+            quantityInput.setAttribute('readonly', 'readonly');
+            quantityInput.style.background = '#0d1b2a';
+            quantityInput.style.cursor = 'not-allowed';
+            quantityInput.value = '';
+        } else {
+            quantityInput.removeAttribute('readonly');
+            quantityInput.style.background = '#1a2b4b';
+            quantityInput.style.cursor = 'text';
+            // Set max to 1 for unique identifier types
+            quantityInput.max = effectiveMax;
+            // Auto-set quantity to 1 for unique identifier types
+            if (requiresUniqueId) {
+                quantityInput.value = 1;
+                quantityInput.setAttribute('readonly', 'readonly');
+                quantityInput.style.background = '#0d1b2a';
+                quantityInput.style.cursor = 'not-allowed';
+            }
+        }
+    }
+}
+
+function updateAvailableQuantityDisplay(itemRow) {
+    const deptSelect = itemRow.querySelector('.dept-select');
+    const itemNameSelect = itemRow.querySelector('.item-name-select');
+    const itemTypeSelect = itemRow.querySelector('.item-type-select');
+    const availableQtyInput = itemRow.querySelector('.available-quantity');
+    const qtyHint = itemRow.querySelector('.qty-hint');
+
+    const selectedDept = deptSelect.value;
+    const selectedItem = itemNameSelect.value;
+    const selectedType = itemTypeSelect.value;
+    const quantityInput = itemRow.querySelector('.quantity-input');
+    const enteredQuantity = parseInt(quantityInput.value) || 0;
+
+    if (selectedDept && selectedItem && selectedType && idleItemsByDept[selectedDept]) {
+        const remainingQuantity = getRemainingQuantity(selectedDept, selectedItem, selectedType, itemRow);
+        const maxAllowed = remainingQuantity;
+
+        if (qtyHint) {
+            if (enteredQuantity > maxAllowed) {
+                qtyHint.textContent = `⚠️ You can only request up to ${maxAllowed} of this item (you entered ${enteredQuantity})`;
+                qtyHint.style.color = '#ef4444';
+            } else {
+                qtyHint.textContent = `Maximum available: ${maxAllowed}`;
+                qtyHint.style.color = maxAllowed > 0 ? '#6b7280' : '#ef4444';
+            }
+        }
+    }
+    
+    // Update all rows to reflect new available quantities and re-filter dropdowns
+    updateAllItemRows();
+    updateAllItemDropdowns();
+    updateAllDepartmentDropdowns();
+}
+
+// Update available quantity displays in all rows (called when any quantity changes)
+function updateAllItemRows() {
+    const container = document.getElementById('items-container');
+    const allRows = container.querySelectorAll('.item-row');
+    
+    allRows.forEach(row => {
+        const deptSelect = row.querySelector('.dept-select');
+        const itemNameSelect = row.querySelector('.item-name-select');
+        const itemTypeSelect = row.querySelector('.item-type-select');
+        const availableQtyInput = row.querySelector('.available-quantity');
+        const qtyHint = row.querySelector('.qty-hint');
+        
+        const dept = deptSelect?.value;
+        const item = itemNameSelect?.value;
+        const type = itemTypeSelect?.value;
+        
+        if (dept && item && type) {
+            const remaining = getRemainingQuantity(dept, item, type, row);
+            availableQtyInput.value = remaining;
+            if (qtyHint) {
+                qtyHint.textContent = `Maximum available: ${remaining}`;
+                qtyHint.style.color = remaining > 0 ? '#6b7280' : '#ef4444';
+            }
+        }
+    });
+}
+
+// Re-filter item dropdowns in all rows based on current quantities
+function updateAllItemDropdowns() {
+    const container = document.getElementById('items-container');
+    const allRows = container.querySelectorAll('.item-row');
+    
+    allRows.forEach(row => {
+        const deptSelect = row.querySelector('.dept-select');
+        const itemNameSelect = row.querySelector('.item-name-select');
+        const itemTypeSelect = row.querySelector('.item-type-select');
+        const selectedDept = deptSelect?.value;
+        const currentItem = itemNameSelect?.value;
+        
+        if (selectedDept && idleItemsByDept[selectedDept]) {
+            const items = idleItemsByDept[selectedDept];
+            const uniqueItems = [...new Set(items.map(item => item.item_name))];
+            
+            // Save current selection
+            const previousSelection = itemNameSelect.value;
+            
+            // Rebuild dropdown with only items that have remaining quantity
+            itemNameSelect.innerHTML = '<option value="">-- Select Item --</option>';
+            
+            let hasAvailableItems = false;
+            uniqueItems.forEach(itemName => {
+                const itemTypes = [...new Set(items.filter(i => i.item_name === itemName).map(i => i.item_type))];
+                const hasRemainingStock = itemTypes.some(type => getRemainingQuantity(selectedDept, itemName, type, row) > 0);
+                
+                if (hasRemainingStock || itemName === previousSelection) {
+                    const option = document.createElement('option');
+                    option.value = itemName;
+                    option.textContent = itemName;
+                    itemNameSelect.appendChild(option);
+                    hasAvailableItems = true;
+                }
+            });
+            
+            // Restore previous selection if it's still valid
+            if (previousSelection) {
+                const stillAvailable = [...itemNameSelect.options].some(opt => opt.value === previousSelection);
+                if (stillAvailable) {
+                    itemNameSelect.value = previousSelection;
+                } else {
+                    // Item no longer available, reset dependent fields
+                    itemTypeSelect.innerHTML = '<option value="">-- Select Item First --</option>';
+                    row.querySelector('.available-quantity').value = '-- Select Item First --';
+                    row.querySelector('.quantity-input').value = '';
+                }
+            }
+        }
+    });
+}
+
+// Check if a department has any available items (not fully allocated)
+function departmentHasAvailableStock(dept, currentRow) {
+    if (!dept || !idleItemsByDept[dept]) return false;
+    
+    const items = idleItemsByDept[dept];
+    const uniqueItems = [...new Set(items.map(item => item.item_name))];
+    
+    return uniqueItems.some(itemName => {
+        const itemTypes = [...new Set(items.filter(i => i.item_name === itemName).map(i => i.item_type))];
+        return itemTypes.some(type => getRemainingQuantity(dept, itemName, type, currentRow) > 0);
+    });
+}
+
+// Update all department dropdowns to hide departments with no available stock
+function updateAllDepartmentDropdowns() {
+    const container = document.getElementById('items-container');
+    const allRows = container.querySelectorAll('.item-row');
+    
+    // Get list of all available departments from the data
+    const allDepartments = Object.keys(idleItemsByDept);
+    
+    allRows.forEach(row => {
+        const deptSelect = row.querySelector('.dept-select');
+        const currentDept = deptSelect?.value;
+        
+        // Save current selection
+        const previousSelection = deptSelect.value;
+        
+        // Rebuild department dropdown
+        deptSelect.innerHTML = '<option value="">-- Select Department --</option>';
+        
+        allDepartments.forEach(dept => {
+            // Check if this department has any available stock for this row
+            if (departmentHasAvailableStock(dept, row) || dept === previousSelection) {
+                const option = document.createElement('option');
+                option.value = dept;
+                option.textContent = dept;
+                deptSelect.appendChild(option);
+            }
+        });
+        
+        // Restore previous selection if it's still valid
+        if (previousSelection) {
+            const stillAvailable = [...deptSelect.options].some(opt => opt.value === previousSelection);
+            if (stillAvailable) {
+                deptSelect.value = previousSelection;
+            } else {
+                // Department no longer available, reset all dependent fields
+                const itemNameSelect = row.querySelector('.item-name-select');
+                const itemTypeSelect = row.querySelector('.item-type-select');
+                const availableQtyInput = row.querySelector('.available-quantity');
+                const quantityInput = row.querySelector('.quantity-input');
+                
+                itemNameSelect.innerHTML = '<option value="">-- Select Department First --</option>';
+                itemTypeSelect.innerHTML = '<option value="">-- Select Item First --</option>';
+                availableQtyInput.value = '-- Select Item First --';
+                quantityInput.value = '';
+            }
+        }
+    });
+}
+
+// Add new item row
+function addItemRow() {
+    const container = document.getElementById('items-container');
+    const rows = container.querySelectorAll('.item-row');
+    const newIndex = rows.length;
+    
+    const newRow = document.createElement('div');
+    newRow.className = 'item-row';
+    newRow.style.cssText = 'border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; margin-bottom: 20px; background: rgba(26, 43, 75, 0.5);';
+    
+    newRow.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+            <h4 style="color: #60a5fa; margin: 0;">
+                <i class="fas fa-box"></i> Item #${newIndex + 1}
+            </h4>
+            <small class="item-info-warning" style="color: #ef4444; display: none;">*Please fill in all required fields</small>
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Source Department <span style="color: #ef4444;">*</span></label>
+            <select name="originating_dept[]" class="dept-select" required
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                    onchange="updateItemsForRow(this)">
+                <option value="">-- Select Department --</option>
+                {% for dept in source_departments %}
+                <option value="{{ dept }}">{{ dept }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Item Name <span style="color: #ef4444;">*</span></label>
+            <select name="item_name[]" class="item-name-select" required
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                    onchange="updateItemTypeAndQuantity(this)">
+                <option value="">-- Select Department First --</option>
+            </select>
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Item Type <span style="color: #ef4444;">*</span></label>
+            <select name="item_type[]" class="item-type-select" required
+                    style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                    onchange="updateQuantityForType(this)">
+                <option value="">-- Select Item First --</option>
+            </select>
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Available Quantity</label>
+            <input type="text" class="available-quantity" readonly
+                   style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #0d1b2a; color: white; font-size: 0.9rem; font-weight: bold;"
+                   value="-- Select Item First --">
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Quantity <span style="color: #ef4444;">*</span></label>
+            <input type="number" name="quantity[]" class="quantity-input" required min="1"
+                   style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
+                   placeholder="Enter quantity..." onchange="updateAvailableQuantityDisplay(this.closest('.item-row'));">
+            <small class="qty-hint" style="color: #6b7280; display: block; margin-top: 5px;">Select item type to see max available</small>
+        </div>
+        
+        <div class="remove-item-btn" style="margin-bottom: 15px; display: block;">
+            <button type="button" onclick="removeItemRow(this)" style="padding: 8px 12px; border-radius: 6px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.3); color: white; cursor: pointer; transition: all 0.3s ease;">
+                <i class="fas fa-trash"></i> Remove Item
+            </button>
+        </div>
+    `;
+    
+    container.appendChild(newRow);
+    
+    // Update row titles
+    const allRows = container.querySelectorAll('.item-row');
+    allRows.forEach((row, index) => {
+        const title = row.querySelector('h4');
+        if (title && index > 0) {
+            title.innerHTML = `<i class="fas fa-box"></i> Item #${index + 1}`;
+        }
+    });
+    
+    // Show remove buttons when there are 2+ items
+    if (allRows.length >= 2) {
+        const removeButtons = container.querySelectorAll('.remove-item-btn');
+        removeButtons.forEach(btn => btn.style.display = 'block');
+    }
+    
+    // Update all dropdowns to reflect current allocations
+    updateAllItemDropdowns();
+    updateAllDepartmentDropdowns();
+}
+
+// Remove item row
+function removeItemRow(btn) {
+    const container = document.getElementById('items-container');
+    const row = btn.closest('.item-row');
+    row.remove();
+    
+    // Update row titles
+    const allRows = container.querySelectorAll('.item-row');
+    allRows.forEach((row, index) => {
+        const title = row.querySelector('h4');
+        if (title) {
+            title.innerHTML = index === 0 ? '<i class="fas fa-box"></i> Item Information' : `<i class="fas fa-box"></i> Item #${index + 1}`;
+        }
+    });
+    
+    // Hide remove button if only 1 item left
+    if (allRows.length === 1) {
+        allRows[0].querySelector('.remove-item-btn').style.display = 'none';
+    }
+    
+    // Update all dropdowns to reflect freed up quantities
+    updateAllItemDropdowns();
+    updateAllDepartmentDropdowns();
+}
+
+// Signature Canvas
+const canvas = document.getElementById('signatureCanvas');
+const ctx = canvas.getContext('2d');
+let isDrawing = false;
+let lastX = 0;
+let lastY = 0;
+
+ctx.strokeStyle = '#000000';
+ctx.lineWidth = 2;
+ctx.lineCap = 'round';
+
+function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    
+    if (e.touches && e.touches.length > 0) {
+        return {
+            x: (e.touches[0].clientX - rect.left) * scaleX,
+            y: (e.touches[0].clientY - rect.top) * scaleY
+        };
+    }
+    return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY
+    };
+}
+
+function startDrawing(e) {
+    e.preventDefault();
+    isDrawing = true;
+    const pos = getPos(e);
+    lastX = pos.x;
+    lastY = pos.y;
+}
+
+function draw(e) {
+    e.preventDefault();
+    if (!isDrawing) return;
+    
+    const pos = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    
+    lastX = pos.x;
+    lastY = pos.y;
+}
+
+function stopDrawing(e) {
+    e.preventDefault();
+    if (isDrawing) {
+        isDrawing = false;
+        document.getElementById('signature_data').value = canvas.toDataURL();
+    }
+}
+
+canvas.addEventListener('mousedown', startDrawing);
+canvas.addEventListener('mousemove', draw);
+canvas.addEventListener('mouseup', stopDrawing);
+canvas.addEventListener('mouseout', stopDrawing);
+
+canvas.addEventListener('touchstart', startDrawing, { passive: false });
+canvas.addEventListener('touchmove', draw, { passive: false });
+canvas.addEventListener('touchend', stopDrawing, { passive: false });
+
+function clearSignature() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    document.getElementById('signature_data').value = '';
+}
+
+function previewRequest() {
+    const signatureData = document.getElementById('signature_data').value;
+    if (!signatureData) {
+        openPreviewSignatureModal();
+        return;
+    }
+    
+    // Get all items
+    const container = document.getElementById('items-container');
+    const rows = container.querySelectorAll('.item-row');
+    let itemsList = '';
+    
+    rows.forEach((row, index) => {
+        const dept = row.querySelector('.dept-select')?.value || '';
+        const itemName = row.querySelector('.item-name-select')?.value || '';
+        const itemType = row.querySelector('.item-type-select')?.value || '';
+        const quantity = row.querySelector('.quantity-input')?.value || '';
+        
+        if (itemName && quantity) {
+            itemsList += `\nItem ${index + 1}:\n  Dept: ${dept}\n  Name: ${itemName}\n  Type: ${itemType}\n  Qty: ${quantity}\n`;
+        }
+    });
+    
+    if (!itemsList) {
+        alert('Please add at least one item before previewing.');
+        return;
+    }
+    
+    showPreviewModal(itemsList);
+}
+
+// Form submission validation
+document.getElementById('requestForm').addEventListener('submit', function(e) {
+    const signatureData = document.getElementById('signature_data').value;
+    if (!signatureData) {
+        e.preventDefault();
+        openSignatureModal();
+        return false;
+    }
+    return true;
+});
+
+// Signature modal functions
+function openSignatureModal() {
+    document.getElementById('signatureModal').style.display = 'flex';
+}
+
+function closeSignatureModal() {
+    document.getElementById('signatureModal').style.display = 'none';
+}
+
+// Preview signature modal functions
+function openPreviewSignatureModal() {
+    document.getElementById('previewSignatureModal').style.display = 'flex';
+}
+
+function closePreviewSignatureModal() {
+    document.getElementById('previewSignatureModal').style.display = 'none';
+}
+
+// Preview modal functions
+function showPreviewModal(itemsList) {
+    document.getElementById('previewContent').textContent = `Request Preview:\n${itemsList}\nReady to submit!`;
+    document.getElementById('previewModal').style.display = 'flex';
+}
+
+function closePreviewModal() {
+    document.getElementById('previewModal').style.display = 'none';
+}
+</script>
+{% endblock %}

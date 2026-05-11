@@ -120,7 +120,21 @@
     </form>
 </div>
 
+<!-- Theme Settings Section -->
 <div class="content-card">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h2 style="margin: 0 0 10px 0; display: flex; align-items: center;"><i class="fas fa-palette" style="margin-right: 10px; color: #4a90e2;"></i>Appearance</h2>
+            <p style="color: #b8c7e0; margin: 0; font-size: 0.85rem;">Customize the look and feel of the system.</p>
+        </div>
+        <button type="button" id="themeToggle" onclick="toggleTheme()" style="padding: 8px 16px; font-size: 0.85rem; border-radius: 20px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+            <i class="fas fa-sun" id="themeIcon"></i>
+            <span id="themeText">Light Mode</span>
+        </button>
+    </div>
+</div>
+
+<div class="content-card" style="margin-top: 20px;">
     <h2><i class="fas fa-info-circle" style="margin-right: 10px; color: #4a90e2;"></i>System Information</h2>
     <table class="table" style="max-width: 500px;">
         <tr>
@@ -138,6 +152,38 @@
     </table>
 </div>
 
+<!-- Logout Section -->
+<div class="content-card" style="margin-top: 30px; border: 1px solid rgba(255,255,255,0.2);">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h2 style="margin: 0 0 5px 0;"><i class="fas fa-sign-out-alt" style="margin-right: 10px; color: #4a90e2;"></i>Logout</h2>
+            <p style="color: #b8c7e0; margin: 0; font-size: 0.85rem;">Sign out of the system securely.</p>
+        </div>
+        <button type="button" onclick="showLogoutConfirmation()" class="btn" style="padding: 8px 16px; font-size: 0.85rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer;">
+            <i class="fas fa-sign-out-alt"></i> Logout
+        </button>
+    </div>
+</div>
+
+<!-- Logout Confirmation Modal -->
+<div id="logoutConfirmModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center;">
+    <div style="background: linear-gradient(135deg, #1e3a5f 0%, #0d1b2a 100%); border: 1px solid rgba(74, 144, 226, 0.5); border-radius: 12px; padding: 30px; max-width: 400px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center;">
+        <div style="margin-bottom: 20px;">
+            <i class="fas fa-right-from-bracket" style="font-size: 3rem; color: #4a90e2;"></i>
+        </div>
+        <h3 style="color: white; margin-bottom: 10px;">Confirm Logout</h3>
+        <p style="color: #b8c7e0; margin-bottom: 25px;">Are you sure you want to logout?</p>
+        <div style="display: flex; gap: 10px; justify-content: space-between;">
+            <button type="button" onclick="closeLogoutConfirmation()" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; cursor: pointer; transition: all 0.3s ease;">
+                Cancel
+            </button>
+            <a href="{{ url_for('logout') }}" class="btn" style="padding: 10px 20px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s ease;">
+                <i class="fas fa-sign-out-alt"></i> Yes, Logout
+            </a>
+        </div>
+    </div>
+</div>
+
 <script>
 function toggleEditMode() {
     var displayMode = document.getElementById('display-mode');
@@ -149,6 +195,29 @@ function toggleEditMode() {
     } else {
         displayMode.style.display = 'none';
         editMode.style.display = 'block';
+    }
+}
+
+// Logout Confirmation Modal Functions
+function showLogoutConfirmation() {
+    const modal = document.getElementById('logoutConfirmModal');
+    if (modal) {
+        modal.style.display = 'flex';
+    }
+}
+
+function closeLogoutConfirmation() {
+    const modal = document.getElementById('logoutConfirmModal');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('logoutConfirmModal');
+    if (event.target === modal) {
+        closeLogoutConfirmation();
     }
 }
 </script>

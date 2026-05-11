@@ -1,0 +1,416 @@
+/* Light Mode Theme - Actutek Inventory System */
+/* This file contains only light mode overrides */
+
+/* Light Mode Variables */
+html[data-theme="light"] {
+    --bg-primary: #f1f5f9;
+    --bg-secondary: #ffffff;
+    --bg-card: rgba(255, 255, 255, 0.95);
+    --text-primary: #1e293b;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --border-color: rgba(0, 0, 0, 0.1);
+    --accent-color: #2563eb;
+    --accent-hover: #1d4ed8;
+    --nav-bg: rgba(37, 99, 235, 0.15);
+    --input-bg: #ffffff;
+    --shadow-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Light Mode Body & Main Layout */
+html[data-theme="light"] body {
+    background: var(--bg-primary) !important;
+    color: var(--text-secondary) !important;
+}
+
+html[data-theme="light"] .main-content {
+    background: var(--bg-primary) !important;
+}
+
+/* Light Mode Sidebar */
+html[data-theme="light"] .sidebar {
+    background: #ffffff !important;
+    box-shadow: 2px 0 10px var(--shadow-color) !important;
+    border-right: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] .sidebar-header {
+    color: var(--text-primary) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] .sidebar-header h2 {
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] .sidebar-header p {
+    color: var(--text-secondary) !important;
+}
+
+html[data-theme="light"] .sidebar-icon i {
+    color: var(--accent-color) !important;
+    text-shadow: none !important;
+}
+
+/* Light Mode Navigation */
+html[data-theme="light"] .nav-link {
+    color: #475569 !important;
+}
+
+html[data-theme="light"] .nav-link:hover,
+html[data-theme="light"] .nav-link.active {
+    background-color: rgba(37, 99, 235, 0.1) !important;
+    color: #2563eb !important;
+}
+
+html[data-theme="light"] .nav-link i {
+    color: #64748b !important;
+}
+
+html[data-theme="light"] .nav-link:hover i,
+html[data-theme="light"] .nav-link.active i {
+    color: #2563eb !important;
+}
+
+/* Light Mode Settings (bottom nav) - override inline styles */
+html[data-theme="light"] .sidebar > div:last-child span,
+html[data-theme="light"] .sidebar a[href*="settings"] span {
+    color: #475569 !important;
+}
+
+/* Settings hover and active effect in light mode - match other nav items */
+html[data-theme="light"] .sidebar a[href*="settings"]:hover,
+html[data-theme="light"] .sidebar a[href*="settings"].active {
+    background-color: rgba(37, 99, 235, 0.1) !important;
+    border-radius: 8px !important;
+}
+
+html[data-theme="light"] .sidebar a[href*="settings"]:hover span,
+html[data-theme="light"] .sidebar a[href*="settings"].active span {
+    color: #2563eb !important;
+}
+
+html[data-theme="light"] .sidebar a[href*="settings"]:hover i,
+html[data-theme="light"] .sidebar a[href*="settings"].active i {
+    color: #2563eb !important;
+}
+
+/* Settings hover and active effect in dark mode - match other nav items */
+html[data-theme="dark"] .sidebar a[href*="settings"]:hover,
+html[data-theme="dark"] .sidebar a[href*="settings"].active {
+    background-color: rgba(74, 144, 226, 0.2) !important;
+    border-radius: 8px !important;
+}
+
+html[data-theme="dark"] .sidebar a[href*="settings"]:hover span,
+html[data-theme="dark"] .sidebar a[href*="settings"].active span {
+    color: #ffffff !important;
+}
+
+html[data-theme="dark"] .sidebar a[href*="settings"]:hover i,
+html[data-theme="dark"] .sidebar a[href*="settings"].active i {
+    color: #4a90e2 !important;
+}
+
+/* Light Mode Header */
+html[data-theme="light"] .header {
+    background: var(--bg-secondary) !important;
+    box-shadow: 0 2px 10px var(--shadow-color) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] .header h1 {
+    color: var(--text-primary) !important;
+    text-shadow: none !important;
+}
+
+html[data-theme="light"] .user-info span {
+    color: var(--text-secondary) !important;
+}
+
+/* Light Mode Stats Cards */
+html[data-theme="light"] .stat-card {
+    background: var(--bg-secondary) !important;
+    box-shadow: 0 2px 10px var(--shadow-color) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 4px solid var(--accent-color) !important;
+}
+
+html[data-theme="light"] .stat-card:hover {
+    box-shadow: 0 4px 20px var(--shadow-color) !important;
+}
+
+html[data-theme="light"] .stat-card h3 {
+    color: var(--text-secondary) !important;
+}
+
+html[data-theme="light"] .stat-card .stat-value {
+    color: var(--text-primary) !important;
+    text-shadow: none !important;
+}
+
+/* Light Mode Content Cards */
+html[data-theme="light"] .content-card {
+    background: var(--bg-secondary) !important;
+    box-shadow: 0 2px 10px var(--shadow-color) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] .content-card h2 {
+    color: var(--text-primary) !important;
+    border-bottom: 2px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] .content-card h3 {
+    color: var(--text-primary) !important;
+}
+
+/* Light Mode Tables */
+html[data-theme="light"] .table {
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] .table th {
+    background: #f8fafc !important;
+    color: var(--text-secondary) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] .table td {
+    border-bottom: 1px solid var(--border-color) !important;
+    color: var(--text-secondary) !important;
+}
+
+html[data-theme="light"] .table tbody tr:hover {
+    background: var(--nav-bg) !important;
+}
+
+html[data-theme="light"] .table tbody tr:nth-child(even) {
+    background: #f8fafc !important;
+}
+
+/* Light Mode Forms & Inputs */
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+    background: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] label {
+    color: var(--text-secondary) !important;
+}
+
+/* Light Mode Buttons - Gray default style */
+html[data-theme="light"] .btn {
+    background: #6b7280 !important;
+    color: white !important;
+    border: none !important;
+}
+
+html[data-theme="light"] .btn:hover {
+    background: #4b5563 !important;
+}
+
+/* Light Mode Modals */
+html[data-theme="light"] .modal-content,
+html[data-theme="light"] #logoutConfirmModal > div {
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: 0 10px 40px var(--shadow-color) !important;
+}
+
+html[data-theme="light"] #logoutConfirmModal h3 {
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] #logoutConfirmModal p {
+    color: var(--text-secondary) !important;
+}
+
+html[data-theme="light"] .modal h2,
+html[data-theme="light"] .modal h3,
+html[data-theme="light"] .modal h4 {
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] .modal p,
+html[data-theme="light"] .modal span,
+html[data-theme="light"] .modal label {
+    color: var(--text-secondary) !important;
+}
+
+/* Light Mode Action Buttons (Return, View, etc.) */
+html[data-theme="light"] td button.btn,
+html[data-theme="light"] td a.btn {
+    background: #6b7280 !important;
+    border-color: #6b7280 !important;
+    color: white !important;
+}
+
+html[data-theme="light"] td button.btn:hover,
+html[data-theme="light"] td a.btn:hover {
+    background: #4b5563 !important;
+    border-color: #4b5563 !important;
+}
+
+/* Process Return Modal */
+html[data-theme="light"] #returnModal > div {
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] #returnModal h3,
+html[data-theme="light"] #returnModal label {
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] #returnModal input,
+html[data-theme="light"] #returnModal textarea {
+    background: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+/* View Request Details Modal */
+html[data-theme="light"] #viewRequestModal > div {
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] #viewRequestModal h3 {
+    color: var(--text-primary) !important;
+    border-bottom-color: var(--border-color) !important;
+}
+
+html[data-theme="light"] #viewModalContent {
+    color: var(--text-secondary) !important;
+}
+
+html[data-theme="light"] #viewModalContent table {
+    border-color: var(--border-color) !important;
+}
+
+html[data-theme="light"] #viewModalContent td {
+    border-color: var(--border-color) !important;
+    color: var(--text-secondary) !important;
+}
+
+/* Signature Canvas in Light Mode */
+html[data-theme="light"] canvas#returnSignatureCanvas,
+html[data-theme="light"] canvas#signatureCanvas {
+    border: 2px solid var(--border-color) !important;
+    background: #ffffff !important;
+}
+
+html[data-theme="light"] .signature-container {
+    border: 1px solid var(--border-color) !important;
+    background: var(--bg-secondary) !important;
+}
+
+/* Light Mode Scrollbar */
+html[data-theme="light"] ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+    background: var(--bg-primary) !important;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+    background: var(--text-muted) !important;
+    border-radius: 4px;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-secondary) !important;
+}
+
+/* Light Mode Text Colors */
+html[data-theme="light"] .content-card,
+html[data-theme="light"] section,
+html[data-theme="light"] .section,
+html[data-theme="light"] .container,
+html[data-theme="light"] .wrapper,
+html[data-theme="light"] .panel,
+html[data-theme="light"] .box,
+html[data-theme="light"] .form-section {
+    background: var(--bg-secondary) !important;
+    background-color: var(--bg-secondary) !important;
+}
+
+/* User Management specific styles */
+html[data-theme="light"] #editUserModal > div {
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] #editUserModal h3 {
+    color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] #editUserModal label {
+    color: var(--text-secondary) !important;
+}
+
+html[data-theme="light"] #editUserModal input,
+html[data-theme="light"] #editUserModal select {
+    background: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+/* Light Mode Links */
+html[data-theme="light"] a {
+    color: var(--accent-color) !important;
+}
+
+html[data-theme="light"] a:hover {
+    color: var(--accent-hover) !important;
+}
+
+/* Light Mode Chart Container */
+html[data-theme="light"] .chart-container {
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+/* Theme Toggle Button Styles */
+#themeToggle {
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 20px;
+    padding: 8px 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: white;
+    font-size: 0.9rem;
+    transition: all 0.3s ease;
+}
+
+#themeToggle:hover {
+    background: rgba(255, 255, 255, 0.25);
+    transform: translateY(-1px);
+}
+
+html[data-theme="light"] #themeToggle {
+    background: #6b7280 !important;
+    border: 1px solid #6b7280 !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="light"] #themeToggle span {
+    color: #ffffff !important;
+}
+
+html[data-theme="light"] #themeToggle:hover {
+    background: #4b5563 !important;
+    border-color: #4b5563 !important;
+}

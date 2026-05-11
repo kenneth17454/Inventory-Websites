@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}My Borrowed Items{% endblock %}
+
+{% block content %}
+<div class="content-header">
+    <h1 class="page-title">
+        <i class="fas fa-hand-holding"></i> My Borrowed Items
+    </h1>
+</div>
+
+<div class="content-card">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+        <div style="background: rgba(16, 185, 129, 0.2); color: #10b981; padding: 10px; border-radius: 8px;">
+            <i class="fas fa-check-circle" style="font-size: 1.5rem;"></i>
+        </div>
+        <div>
+            <h3 style="color: white; margin: 0;">Items Currently Borrowed</h3>
+            <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 0.9rem;">View your approved items and return dates</p>
+        </div>
+        {% if borrowed_items %}
+        <span style="margin-left: auto; background: rgba(59, 130, 246, 0.2); color: #60a5fa; padding: 5px 12px; border-radius: 15px; font-size: 0.85rem; border: 1px solid rgba(59, 130, 246, 0.3);">{{ borrowed_items|length }} items</span>
+        {% endif %}
+    </div>
+
+    {% if borrowed_items %}
+    <div style="overflow-x: auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Request ID</th>
+                    <th>Item Name</th>
+                    <th>Item Type</th>
+                    <th>Quantity</th>
+                    <th>Status</th>
+                    <th>Date of Request</th>
+                    <th>Expected Return</th>
+                    <th>Originating Dept</th>
+                    <th>Receiving Dept</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in borrowed_items %}
+                <tr {% if item.item_status == 'Late' %}style="background: rgba(239, 68, 68, 0.1);"{% endif %}>
+                    <td><strong style="color: #60a5fa;">#{{ item.id }}</strong></td>
+                    <td style="font-weight: 500; color: #f1f5f9;">{{ item.item_name }}</td>
+                    <td>
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3);">
+                            {{ item.item_type }}
+                        </span>
+                    </td>
+                    <td style="font-weight: 600; color: #f1f5f9;">{{ item.quantity }}</td>
+                    <td>
+                        {% if item.item_status == 'Late' %}
+                        <span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3);">
+                            <i class="fas fa-exclamation-circle"></i> Overdue
+                        </span>
+                        {% else %}
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3);">
+                            <i class="fas fa-check-circle"></i> Active
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td style="color: #94a3b8;">{{ item.date_of_request.strftime('%Y-%m-%d') if item.date_of_request else 'N/A' }}</td>
+                    <td>
+                        {% if item.item_status == 'Late' %}
+                        <span style="color: #ef4444; font-weight: 600;">{{ item.expected_return_date.strftime('%Y-%m-%d') if item.expected_return_date else 'N/A' }}</span>
+                        {% else %}
+                        <span style="color: #10b981;">{{ item.expected_return_date.strftime('%Y-%m-%d') if item.expected_return_date else 'N/A' }}</span>
+                        {% endif %}
+                    </td>
+                    <td style="color: #94a3b8;">{{ item.originating_dept or 'N/A' }}</td>
+                    <td style="color: #94a3b8;">{{ item.receiving_dept or 'N/A' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    {% if borrowed_items|selectattr('item_status', 'equalto', 'Late')|list|length > 0 %}
+    <div style="margin-top: 20px; padding: 15px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px;">
+        <p style="color: #ef4444; margin: 0; font-size: 0.9rem;">
+            <i class="fas fa-exclamation-triangle"></i> 
+            <strong>Attention:</strong> You have {{ borrowed_items|selectattr('item_status', 'equalto', 'Late')|list|length }} overdue item(s). Please return them as soon as possible.
+        </p>
+    </div>
+    {% endif %}
+    
+    {% else %}
+    <div class="empty-state" style="text-align: center; padding: 60px 20px;">
+        <div style="background: rgba(30, 41, 59, 0.5); border-radius: 50%; width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
+            <i class="fas fa-hand-holding" style="font-size: 2rem; color: #64748b;"></i>
+        </div>
+        <h3 style="color: #e2e8f0; margin-bottom: 10px;">No Borrowed Items</h3>
+        <p style="color: #64748b; margin-bottom: 25px; font-size: 0.95rem;">You don't have any approved items at the moment.</p>
+        <a href="{{ url_for('new_request') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Create New Request
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

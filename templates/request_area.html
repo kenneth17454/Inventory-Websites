@@ -45,21 +45,17 @@
                 <td>{{ request.date_of_request }}</td>
                 <td>{{ request.expected_return_date or 'N/A' }}</td>
                 <td>
-                    {% if request.display_status == 'Late' %}
-                        <span style="color: #dc2626; font-weight: 500;">⚠️ {{ request.display_status }}</span>
-                    {% elif request.display_status == 'Pending' %}
-                        <span style="color: #f59e0b; font-weight: 500;">⏳ {{ request.display_status }}</span>
-                    {% elif request.display_status == 'Approved' %}
-                        <span style="color: #10b981; font-weight: 500;">✅ {{ request.display_status }}</span>
+                    {% if request.display_status == 'Pending' %}
+                        <span>{{ request.display_status }}</span>
                     {% elif request.display_status == 'Rejected' %}
-                        <span style="color: #ef4444; font-weight: 500;">❌ {{ request.display_status }}</span>
+                        <span>{{ request.display_status }}</span>
                     {% else %}
                         {{ request.display_status }}
                     {% endif %}
                 </td>
                 <td style="padding: 5px; display: flex; gap: 5px;">
-                    <button type="button" onclick="openReturnModal({{ request.id }}, '{{ request.user_name or 'Not specified' }}', '{{ request.item_name }}', '{{ request.item_type }}', {{ request.quantity }}, '{{ request.receiving_dept }}', '{{ request.date_of_request }}')" class="btn" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease; cursor: pointer;">Return</button>
-                    <button type="button" onclick="showRequestDetails({{ request.id }})" class="btn" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease;">View</button>
+                    {# All requests in this list are Pending or Rejected - show Review button #}
+                    <button type="button" onclick="showRequestDetails('{{ request.id }}')" class="btn" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease;">Review</button>
                 </td>
             </tr>
             {% endfor %}
@@ -71,7 +67,9 @@
     <div style="background: rgba(74, 144, 226, 0.05); border: 1px solid rgba(74, 144, 226, 0.2); border-radius: 12px; padding: 60px 40px; text-align: center;">
         <div style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
             <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(74, 144, 226, 0.2); display: flex; align-items: center; justify-content: center;">
-                <i class="fas fa-check" style="color: #4a90e2; font-size: 28px;"></i>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4a90e2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
             </div>
             <h4 style="color: #4a90e2; margin: 0; font-weight: 600;">No Requests Yet</h4>
             <p style="color: #b8c7e0; margin: 0; font-size: 0.95rem;">Click "Create New Request" above to submit your first request.</p>
@@ -79,6 +77,138 @@
     </div>
     {% endif %}
 </div>
+
+<!-- Pending Return List -->
+{% if pending_return_list %}
+<div class="content-card" style="margin-top: 30px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+        <h3 style="margin: 0; color: white;"> Pending Return List</h3>
+        <span style="background: rgba(255,255,255,0.1); color: white; padding: 5px 12px; border-radius: 15px; font-size: 0.85rem; border:1px solid rgba(255,255,255,0.2);">{{ pending_return_list|length }} items</span>
+    </div>
+    
+    <table class="table">
+        <thead>
+            <tr>
+                <th>User Name</th>
+                <th>Recipient Dept</th>
+                <th>Item Name</th>
+                <th>Item Type</th>
+                <th>Quantity</th>
+                <th>Expected Return</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for request in pending_return_list %}
+            <tr data-request-id="{{ request.id }}" data-user-id="{{ request.user_id }}">
+                <td>{{ request.user_name or 'Not specified' }}</td>
+                <td>{{ request.receiving_dept }}</td>
+                <td>{{ request.item_name }}</td>
+                <td>{{ request.item_type }}</td>
+                <td>{{ request.quantity }}</td>
+                <td>{{ request.expected_return_date or 'N/A' }}</td>
+                <td>
+                    {{ request.display_status }}
+                </td>
+                <td style="padding: 5px; display: flex; gap: 5px;">
+                    <button type="button" class="btn admin-return-btn" data-request-id="{{ request.id }}" data-user-name="{{ request.user_name or 'Not specified' }}" data-quantity="{{ request.quantity }}" data-item-name="{{ request.item_name }}" data-item-type="{{ request.item_type }}" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease; cursor: pointer;">Return</button>
+                    <button type="button" class="btn view-return-btn" data-request-id="{{ request.id }}" data-user-name="{{ request.user_name or 'Not specified' }}" data-quantity="{{ request.quantity }}" data-item-name="{{ request.item_name }}" data-item-type="{{ request.item_type }}" data-originating-dept="{{ request.originating_dept }}" data-receiving-dept="{{ request.receiving_dept }}" data-date-of-request="{{ request.date_of_request }}" data-expected-return="{{ request.expected_return_date }}" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease;"> View</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Cancelled Requests Section v2 -->
+{% if cancelled_requests %}
+<div class="content-card" style="margin-top: 5px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h2 style="color: #ffffff; margin: 0;">
+            <i class="fas fa-ban" style="margin-right: 10px; color: #ef4444;"></i>Cancelled Requests
+        </h2>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="background: rgba(239, 68, 68, 0.2); color: #ef4444; padding: 5px 12px; border-radius: 15px; font-size: 0.85rem; border: 1px solid rgba(239, 68, 68, 0.3);">{{ cancelled_requests|length }} items</span>
+            <button onclick="handleDeleteButton()" id="deleteModeBtn" style="background: rgba(107, 114, 128, 0.2); color: #9ca3af; border: 1px solid rgba(107, 114, 128, 0.3); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.9rem;">
+                <i class="fas fa-check-square"></i> <span id="deleteBtnText">Select</span>
+            </button>
+        </div>
+    </div>
+
+    <div style="overflow-x: auto;">
+        <table class="table" style="width: 100%; min-width: 1450px; table-layout: fixed;">
+            <thead>
+                <tr>
+                    <th class="delete-checkbox-col" style="width: 40px; display: none;">
+                        <input type="checkbox" id="selectAllCancelled" onclick="toggleSelectAllCancelled()" style="cursor: pointer;">
+                    </th>
+                    <th style="width: 100px; white-space: nowrap;">Request ID</th>
+                    <th style="width: 180px; white-space: nowrap;">User</th>
+                    <th style="width: 150px; white-space: nowrap;">Item Name</th>
+                    <th style="width: 120px; white-space: nowrap;">Item Type</th>
+                    <th style="width: 90px; white-space: nowrap;">Quantity</th>
+                    <th style="width: 110px; white-space: nowrap;">Status</th>
+                    <th style="width: 130px; white-space: nowrap;">Date of Request</th>
+                    <th style="width: 130px; white-space: nowrap;">Expected Return</th>
+                    <th style="width: 160px; white-space: nowrap;">Originating Dept</th>
+                    <th style="width: 140px; white-space: nowrap;">Receiving Dept</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for request in cancelled_requests %}
+                <tr>
+                    <td class="delete-checkbox-col" style="display: none;">
+                        <input type="checkbox" class="cancelled-checkbox" value="{{ request.id }}" onchange="updateDeleteButtonState()" style="cursor: pointer;">
+                    </td>
+                    <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">#{{ request.id }}</td>
+                    <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ request.user_name }}</td>
+                    <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ request.item_name }}</td>
+                    <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ request.item_type }}</td>
+                    <td style="white-space: nowrap;">{{ request.quantity }}</td>
+                    <td style="white-space: nowrap;">
+                        <span style="color: #ef4444; font-weight: 500;">● Cancelled</span>
+                    </td>
+                    <td style="white-space: nowrap;">{{ request.date_of_request.strftime('%Y-%m-%d') if request.date_of_request else 'N/A' }}</td>
+                    <td style="white-space: nowrap;">{{ request.expected_return_date.strftime('%Y-%m-%d') if request.expected_return_date else 'N/A' }}</td>
+                    <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ request.originating_dept or 'N/A' }}</td>
+                    <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ request.receiving_dept or 'N/A' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Bulk Delete Confirmation Modal -->
+<div id="bulkDeleteModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
+    <div style="background: #0d1b2a; margin: 100px auto; padding: 30px; border-radius: 12px; max-width: 400px; width: 90%; border: 1px solid rgba(239, 68, 68, 0.3); position: relative;">
+        <button onclick="closeBulkDeleteModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        
+        <div style="text-align: center; margin-bottom: 25px;">
+            <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(239, 68, 68, 0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 15px;">
+                <i class="fas fa-trash" style="color: #ef4444; font-size: 24px;"></i>
+            </div>
+            <h3 style="color: white; margin: 0;">Delete Selected Requests?</h3>
+        </div>
+        
+        <p style="color: #b8c7e0; text-align: center; margin-bottom: 25px;">
+            Are you sure you want to delete <span id="bulkDeleteCount" style="color: #ef4444; font-weight: 600;">0</span> selected cancelled request(s)?<br>
+            <small style="color: #6b7280;">This action cannot be undone.</small>
+        </p>
+        
+        <div style="display: flex; gap: 10px;">
+            <button onclick="closeBulkDeleteModal()" style="flex: 1; background: rgba(107, 114, 128, 0.2); color: #9ca3af; border: 1px solid rgba(107, 114, 128, 0.3); padding: 12px; border-radius: 8px; cursor: pointer; font-size: 0.95rem;">
+                Cancel
+            </button>
+            <button onclick="confirmBulkDelete()" style="flex: 1; background: #ef4444; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-size: 0.95rem;">
+                Delete
+            </button>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- View Request Details Modal -->
 <div id="viewRequestModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
@@ -90,12 +220,269 @@
         <div id="viewModalContent" style="color: white;">
             <!-- Content will be populated by JavaScript -->
         </div>
+        
+        {% if request.status == 'Pending' %}
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+            <form method="POST" action="{{ url_for('request_area') }}" style="display: inline;">
+                <input type="hidden" name="action" value="approve_request">
+                <input type="hidden" name="request_id" value="{{ request.id }}">
+                <button type="submit" class="btn" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease; cursor: pointer;">Approve</button>
+            </form>
+            <form method="POST" action="{{ url_for('request_area') }}" style="display: inline;">
+                <input type="hidden" name="action" value="reject_request">
+                <input type="hidden" name="request_id" value="{{ request.id }}">
+                <button type="submit" class="btn" style="padding: 6px 10px; font-size: 0.9rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; transition: all 0.3s ease; cursor: pointer;">Reject</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Return Confirmation Modal for Pending Return List -->
+<div id="returnConfirmationModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
+    <div style="background: #0d1b2a; margin: 100px auto; padding: 30px; border-radius: 12px; max-width: 500px; width: 90%; border: 1px solid rgba(255,255,255,0.1); position: relative; text-align: center;">
+        <button onclick="closeReturnConfirmationModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        
+        <h3 style="color: white; margin: 0 0 25px 0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">Confirm Item Return</h3>
+        
+        <div id="returnConfirmationContent" style="color: #e2e8f0; font-size: 1.1rem; line-height: 1.8; margin-bottom: 30px;">
+            <!-- Content will be populated by JavaScript -->
+        </div>
+        
+        <form id="returnConfirmationForm" method="POST" action="{{ url_for('request_area') }}" style="display: flex; gap: 15px; justify-content: center;">
+            <input type="hidden" name="action" value="approve_return">
+            <input type="hidden" name="request_id" id="returnConfirmRequestId" value="">
+            <button type="button" onclick="closeReturnConfirmationModal()" class="btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: white; transition: all 0.3s ease; cursor: pointer;">No</button>
+            <button type="submit" class="btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; transition: all 0.3s ease; cursor: pointer;">Yes</button>
+        </form>
+    </div>
+</div>
+
+<!-- No Return Request Modal -->
+<div id="noReturnModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
+    <div style="background: #0d1b2a; margin: 100px auto; padding: 30px; border-radius: 12px; max-width: 450px; width: 90%; border: 1px solid rgba(255,255,255,0.1); position: relative; text-align: center;">
+        <button onclick="closeNoReturnModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        
+        <h3 style="color: white; margin: 0 0 20px 0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">ℹ️ No Return Request</h3>
+        
+        <div style="color: #e2e8f0; font-size: 1.1rem; line-height: 1.6; margin-bottom: 25px;">
+            <p>No return has been processed yet for this item.</p>
+            <p style="color: #6b7280; font-size: 0.95rem; margin-top: 10px;">The user has not submitted a return request through their dashboard.</p>
+        </div>
+        
+        <button type="button" onclick="closeNoReturnModal()" class="btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: white; transition: all 0.3s ease; cursor: pointer;">Close</button>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteConfirmModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
+    <div style="background: #0d1b2a; margin: 100px auto; padding: 30px; border-radius: 12px; max-width: 450px; width: 90%; border: 1px solid rgba(255,255,255,0.1); position: relative; text-align: center;">
+        <button onclick="closeDeleteConfirmModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        
+        <h3 style="color: white; margin: 0 0 20px 0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">⚠️ Confirm Delete</h3>
+        
+        <div style="color: #e2e8f0; font-size: 1.1rem; line-height: 1.6; margin-bottom: 25px;">
+            <p>Are you sure you want to delete this request?</p>
+            <p style="color: #dc2626; font-size: 0.95rem; margin-top: 10px;">This action cannot be undone.</p>
+        </div>
+        
+        <form id="deleteConfirmForm" method="POST" action="{{ url_for('request_area') }}" style="display: flex; gap: 15px; justify-content: center;">
+            <input type="hidden" name="action" value="delete_request">
+            <input type="hidden" name="request_id" id="deleteConfirmRequestId" value="">
+            <button type="button" onclick="closeDeleteConfirmModal()" class="btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: white; transition: all 0.3s ease; cursor: pointer;">Cancel</button>
+            <button type="submit" class="btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 6px; background: rgba(239, 68, 68, 0.3); border: 1px solid rgba(239, 68, 68, 0.6); color: white; transition: all 0.3s ease; cursor: pointer;">OK</button>
+        </form>
+    </div>
+</div>
+
+<!-- Admin Return Processing Modal -->
+<div id="adminReturnModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
+    <div style="background: #0d1b2a; margin: 50px auto; padding: 30px; border-radius: 12px; max-width: 500px; width: 90%; border: 1px solid rgba(255,255,255,0.1); position: relative;">
+        <button onclick="closeAdminReturnModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        
+        <h3 style="color: white; margin: 0 0 25px 0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">Process Return (In-Person)</h3>
+        
+        <form id="adminReturnForm" method="POST" action="{{ url_for('request_area') }}">
+            <input type="hidden" name="action" value="approve_return">
+            <input type="hidden" name="request_id" id="adminReturnRequestId" value="">
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; color: #94a3b8; font-size: 0.9rem; margin-bottom: 8px;">Username</label>
+                <input type="text" id="adminReturnUserName" readonly style="width: 100%; padding: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); color: #e2e8f0; font-size: 1rem;">
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; color: #94a3b8; font-size: 0.9rem; margin-bottom: 8px;">Item Name</label>
+                <input type="text" id="adminReturnItemName" readonly style="width: 100%; padding: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); color: #e2e8f0; font-size: 1rem;">
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; color: #94a3b8; font-size: 0.9rem; margin-bottom: 8px;">Total Borrowed Quantity</label>
+                <input type="text" id="adminReturnTotalQty" readonly style="width: 100%; padding: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); color: #e2e8f0; font-size: 1rem;">
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; color: #94a3b8; font-size: 0.9rem; margin-bottom: 8px;">Quantity to Return</label>
+                <input type="number" id="adminReturnQty" name="return_quantity" min="1" required style="width: 100%; padding: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); color: #e2e8f0; font-size: 1rem;">
+            </div>
+            
+            <div style="margin-bottom: 25px;">
+                <label style="display: block; color: #94a3b8; font-size: 0.9rem; margin-bottom: 8px;">Return Date</label>
+                <input type="date" id="adminReturnDate" name="return_date" required style="width: 100%; padding: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); color: #e2e8f0; font-size: 1rem;">
+            </div>
+            
+            <div style="display: flex; gap: 15px; justify-content: center;">
+                <button type="button" onclick="closeAdminReturnModal()" class="btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: white; transition: all 0.3s ease; cursor: pointer;">Cancel</button>
+                <button type="submit" class="btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; transition: all 0.3s ease; cursor: pointer;">Confirm</button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
+// Bulk Delete Functions for Cancelled Requests
+let deleteModeActive = false;
+
+function handleDeleteButton() {
+    const checkboxes = document.querySelectorAll('.cancelled-checkbox:checked');
+    const count = checkboxes.length;
+
+    if (!deleteModeActive) {
+        // Enter selection mode
+        toggleDeleteMode();
+    } else if (count > 0) {
+        // Has selections - open delete modal
+        openBulkDeleteModal();
+    } else {
+        // No selections - cancel selection mode
+        toggleDeleteMode();
+    }
+}
+
+function toggleDeleteMode() {
+    deleteModeActive = !deleteModeActive;
+    const deleteModeBtn = document.getElementById('deleteModeBtn');
+    const deleteBtnText = document.getElementById('deleteBtnText');
+    const checkboxCols = document.querySelectorAll('.delete-checkbox-col');
+    const selectAllCheckbox = document.getElementById('selectAllCancelled');
+
+    if (deleteModeActive) {
+        // In selection mode - show Cancel initially
+        deleteBtnText.textContent = 'Cancel';
+        deleteModeBtn.style.background = 'rgba(239, 68, 68, 0.2)';
+        deleteModeBtn.style.color = '#ef4444';
+        deleteModeBtn.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+        checkboxCols.forEach(col => col.style.display = 'table-cell');
+        updateDeleteButtonState();
+    } else {
+        // Exit selection mode
+        deleteBtnText.textContent = 'Select';
+        deleteModeBtn.style.background = 'rgba(107, 114, 128, 0.2)';
+        deleteModeBtn.style.color = '#9ca3af';
+        deleteModeBtn.style.borderColor = 'rgba(107, 114, 128, 0.3)';
+        checkboxCols.forEach(col => col.style.display = 'none');
+        // Uncheck all
+        document.querySelectorAll('.cancelled-checkbox').forEach(cb => cb.checked = false);
+        if (selectAllCheckbox) {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = false;
+        }
+    }
+}
+
+function toggleSelectAllCancelled() {
+    const selectAllCheckbox = document.getElementById('selectAllCancelled');
+    const checkboxes = document.querySelectorAll('.cancelled-checkbox');
+    checkboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+    updateDeleteButtonState();
+}
+
+function updateDeleteButtonState() {
+    const checkboxes = document.querySelectorAll('.cancelled-checkbox:checked');
+    const count = checkboxes.length;
+    const deleteBtnText = document.getElementById('deleteBtnText');
+    const deleteModeBtn = document.getElementById('deleteModeBtn');
+
+    if (!deleteModeActive) return;
+
+    if (count > 0) {
+        // Has selections - show Delete
+        deleteBtnText.textContent = 'Delete (' + count + ')';
+        deleteModeBtn.style.background = '#ef4444';
+        deleteModeBtn.style.color = 'white';
+        deleteModeBtn.style.borderColor = '#ef4444';
+    } else {
+        // No selections - show Cancel
+        deleteBtnText.textContent = 'Cancel';
+        deleteModeBtn.style.background = 'rgba(239, 68, 68, 0.2)';
+        deleteModeBtn.style.color = '#ef4444';
+        deleteModeBtn.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+    }
+
+    // Update select all checkbox state
+    const allCheckboxes = document.querySelectorAll('.cancelled-checkbox');
+    const selectAllCheckbox = document.getElementById('selectAllCancelled');
+    if (selectAllCheckbox) {
+        if (count === allCheckboxes.length && count > 0) {
+            selectAllCheckbox.checked = true;
+            selectAllCheckbox.indeterminate = false;
+        } else if (count === 0) {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = false;
+        } else {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = true;
+        }
+    }
+}
+
+function openBulkDeleteModal() {
+    const checkboxes = document.querySelectorAll('.cancelled-checkbox:checked');
+    const count = checkboxes.length;
+    if (count === 0) return;
+
+    document.getElementById('bulkDeleteCount').textContent = count;
+    document.getElementById('bulkDeleteModal').style.display = 'block';
+}
+
+function closeBulkDeleteModal() {
+    document.getElementById('bulkDeleteModal').style.display = 'none';
+}
+
+function confirmBulkDelete() {
+    const checkboxes = document.querySelectorAll('.cancelled-checkbox:checked');
+    const ids = Array.from(checkboxes).map(cb => cb.value);
+
+    if (ids.length === 0) return;
+
+    // Send bulk delete request
+    fetch('/bulk_delete_cancelled_requests', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ids: ids })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Reload page to show updated list
+            window.location.reload();
+        } else {
+            alert('Error deleting requests: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error deleting requests');
+    });
+}
+
 // Store idle items data from backend
 const idleItemsByDept = {% if idle_items_by_dept %}{{ idle_items_by_dept | tojson | safe }}{% else %}{}{% endif %};
+
+// Store pending return requests from backend
+const returnRequestsList = {% if return_requests_list %}{{ return_requests_list | tojson | safe }}{% else %}[]{% endif %};
 let selectedItemType = '';
 
 // Helper function: Calculate borrowed quantity from previous rows only
@@ -222,30 +609,11 @@ function handleItemTypeClick(fieldId) {
 }
 
 // Store all requests data for the modal
-const requestsData = {
-    {% for request in requests %}
-    {{ request.id }}: {
-        id: {{ request.id }},
-        user_id: "{{ request.user_id }}",
-        user_name: "{{ request.user_name or 'Not specified' }}",
-        originating_dept: "{{ request.originating_dept }}",
-        receiving_dept: "{{ request.receiving_dept }}",
-        item_name: "{{ request.item_name }}",
-        item_type: "{{ request.item_type }}",
-        quantity: {{ request.quantity }},
-        request_type: "{{ request.request_type }}",
-        date_of_request: "{{ request.date_of_request }}",
-        expected_return_date: "{{ request.expected_return_date or 'N/A' }}",
-        status: "{{ request.display_status or request.status }}",
-        email_address: "{{ request.email_address or 'N/A' }}",
-        notes: "{{ request.notes or '' }}"
-    }{% if not loop.last %},{% endif %}
-    {% endfor %}
-};
+const requestsData = {{ requests|tojson|safe }};
 
 function showRequestDetails(requestId) {
     console.log('showRequestDetails called with ID:', requestId);
-    const request = requestsData[requestId];
+    const request = requestsData.find(r => r.id == requestId);
     console.log('Found request:', request);
     if (!request) {
         console.error('Request not found for ID:', requestId);
@@ -253,41 +621,42 @@ function showRequestDetails(requestId) {
     }
     
     let statusHtml = request.status;
-    if (request.status === 'Late') {
-        statusHtml = '<span style="color: #dc2626; font-weight: 500;">⚠️ Late</span>';
-    } else if (request.status === 'Pending') {
-        statusHtml = '<span style="color: #f59e0b; font-weight: 500;">⏳ Pending</span>';
-    } else if (request.status === 'Approved') {
-        statusHtml = '<span style="color: #10b981; font-weight: 500;">✅ Approved</span>';
-    } else if (request.status === 'Rejected') {
-        statusHtml = '<span style="color: #ef4444; font-weight: 500;">❌ Rejected</span>';
-    }
+    
+    const isPending = request.status === 'Pending';
     
     const content = `
-        <table style="width: 100%; border-collapse: collapse;">
-            <thead>
-                <tr style="background: rgba(74, 144, 226, 0.2);">
-                    <th style="padding: 12px; text-align: left; border: 1px solid rgba(255,255,255,0.1); color: #60a5fa;">Field</th>
-                    <th style="padding: 12px; text-align: left; border: 1px solid rgba(255,255,255,0.1); color: #60a5fa;">Value</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>ID</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.id}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>User ID</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.user_id}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>User Name</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.user_name}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Email Address</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.email_address}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Source Dept</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.originating_dept}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Recipient Dept</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.receiving_dept}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Item Name</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.item_name}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Item Type</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.item_type}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Quantity</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1); font-weight: bold;">${request.quantity}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Request Type</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.request_type}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Date of Request</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.date_of_request}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Expected Return</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.expected_return_date}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Status</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${statusHtml}</td></tr>
-                ${request.notes ? `<tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Notes</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.notes}</td></tr>` : ''}
-            </tbody>
-        </table>
+        <div style="padding: 20px; background: rgba(13, 27, 42, 0.8); border-radius: 8px; color: #e2e8f0; line-height: 1.8; font-size: 1rem;">
+            <p style="margin-bottom: 12px;"><strong style="color: #60a5fa;">Item Name:</strong> ${request.item_name}</p>
+            <p style="margin-bottom: 12px;"><strong style="color: #60a5fa;">Item Type:</strong> ${request.item_type}</p>
+            <p style="margin-bottom: 12px;"><strong style="color: #60a5fa;">Quantity:</strong> <span style="font-weight: bold;">${request.quantity}</span></p>
+            <p style="margin-bottom: 12px;"><strong style="color: #60a5fa;">Purpose:</strong> ${request.purpose || request.notes || 'N/A'}</p>
+            <p style="margin-bottom: 12px;"><strong style="color: #60a5fa;">Recipient Dept:</strong> ${request.receiving_dept}</p>
+            <p style="margin-bottom: 12px;"><strong style="color: #60a5fa;">Expected Return Date:</strong> ${request.expected_return_date}</p>
+            <p style="margin-bottom: ${isPending ? '20px' : '0'};"><strong style="color: #60a5fa;">Status:</strong> ${statusHtml}</p>
+            
+            ${isPending ? `
+            <div style="display: flex; gap: 15px; margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.2);">
+                <form method="POST" action="{{ url_for('request_area') }}" style="display: inline; flex: 1;">
+                    <input type="hidden" name="action" value="approve_request">
+                    <input type="hidden" name="request_id" value="${requestId}">
+                    <button type="submit" class="btn" style="width: 100%; padding: 12px 20px; font-size: 1rem; border-radius: 6px; background: rgba(74, 144, 226, 0.2); border: 1px solid rgba(74, 144, 226, 0.5); color: white; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.3s ease; cursor: pointer;">Approve</button>
+                </form>
+                <form method="POST" action="{{ url_for('request_area') }}" style="display: inline; flex: 1;">
+                    <input type="hidden" name="action" value="reject_request">
+                    <input type="hidden" name="request_id" value="${requestId}">
+                    <button type="submit" class="btn" style="width: 100%; padding: 12px 20px; font-size: 1rem; border-radius: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.3s ease; cursor: pointer;">Reject</button>
+                </form>
+            </div>
+            ` : ''}
+            
+            ${!isPending ? `
+            <!-- Delete and Back buttons - only show for approved/rejected requests -->
+            <div style="display: flex; gap: 15px; margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.2);">
+                <button type="button" onclick="openDeleteConfirmModal(${requestId})" class="btn" style="flex: 1; padding: 12px 20px; font-size: 1rem; border-radius: 6px; background: rgba(107, 114, 128, 0.3); border: 1px solid rgba(107, 114, 128, 0.6); color: white; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.3s ease; cursor: pointer;">🗑️ Delete</button>
+                <button type="button" onclick="closeViewRequestModal()" class="btn" style="flex: 1; padding: 12px 20px; font-size: 1rem; border-radius: 6px; background: rgba(74, 144, 226, 0.3); border: 1px solid rgba(74, 144, 226, 0.6); color: white; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.3s ease; cursor: pointer;">← Back</button>
+            </div>
+            ` : ''}
+        </div>
     `;
     
     document.getElementById('viewModalContent').innerHTML = content;
@@ -296,6 +665,152 @@ function showRequestDetails(requestId) {
 
 function closeViewRequestModal() {
     document.getElementById('viewRequestModal').style.display = 'none';
+}
+
+function openDeleteConfirmModal(requestId) {
+    document.getElementById('deleteConfirmRequestId').value = requestId;
+    document.getElementById('deleteConfirmModal').style.display = 'block';
+}
+
+function closeDeleteConfirmModal() {
+    document.getElementById('deleteConfirmModal').style.display = 'none';
+}
+
+// Admin-side return processing (when user returns item in person)
+function openAdminReturnModal(requestId, userName, quantity, itemName, itemType) {
+    // Populate the admin return modal
+    document.getElementById('adminReturnRequestId').value = requestId;
+    document.getElementById('adminReturnUserName').value = userName;
+    document.getElementById('adminReturnItemName').value = `${itemName} (${itemType})`;
+    document.getElementById('adminReturnTotalQty').value = quantity;
+    document.getElementById('adminReturnQty').value = quantity;
+    document.getElementById('adminReturnQty').max = quantity;
+    
+    // Set today's date as default
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('adminReturnDate').value = today;
+    
+    // Show modal
+    document.getElementById('adminReturnModal').style.display = 'block';
+}
+
+function closeAdminReturnModal() {
+    document.getElementById('adminReturnModal').style.display = 'none';
+    document.getElementById('adminReturnForm').reset();
+}
+
+// Return Confirmation Modal for Pending Return List
+function openReturnConfirmationModal(requestId, userName, quantity, itemName, itemType) {
+    // Get current date
+    const today = new Date();
+    const formattedDate = today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    
+    // Set hidden form values
+    document.getElementById('returnConfirmRequestId').value = requestId;
+    
+    // Populate confirmation message
+    const content = document.getElementById('returnConfirmationContent');
+    content.innerHTML = `Did <strong style="color: #60a5fa;">${userName}</strong> return <strong style="color: #60a5fa;">${quantity}</strong> ${quantity > 1 ? 'items' : 'item'} <strong style="color: #60a5fa;">(${itemName} - ${itemType})</strong> on <strong style="color: #60a5fa;">${formattedDate}</strong>?`;
+    
+    // Show modal
+    document.getElementById('returnConfirmationModal').style.display = 'block';
+}
+
+function closeReturnConfirmationModal() {
+    document.getElementById('returnConfirmationModal').style.display = 'none';
+}
+
+// Check if return request exists and show appropriate modal with real-time data
+function checkAndOpenReturnModal(requestId, userName, quantity, itemName, itemType, originatingDept, receivingDept, dateOfRequest, expectedReturn, buttonElement) {
+    console.log('Checking for return request:', { itemName, itemType, originatingDept, receivingDept, dateOfRequest, expectedReturn });
+    
+    // Find the corresponding row to get user_id
+    const row = document.querySelector(`tr[data-request-id="${requestId}"]`);
+    if (!row) {
+        console.error('Could not find row for request ID:', requestId);
+        document.getElementById('noReturnModal').style.display = 'block';
+        return;
+    }
+    
+    // Get user_id from the row data
+    const userId = row.dataset.userId || '';
+    
+    // Validate userId
+    if (!userId) {
+        console.error('User ID not found for request:', requestId);
+        document.getElementById('noReturnModal').style.display = 'block';
+        return;
+    }
+    
+    // Show loading indicator
+    const viewButton = buttonElement || event.target;
+    const originalText = viewButton.innerHTML;
+    viewButton.innerHTML = '🔄 Loading...';
+    viewButton.disabled = true;
+    
+    // Build query parameters for additional filtering
+    const queryParams = new URLSearchParams();
+    if (originatingDept) queryParams.append('originating_dept', originatingDept);
+    if (receivingDept) queryParams.append('receiving_dept', receivingDept);
+    if (dateOfRequest) queryParams.append('date_of_request', dateOfRequest);
+    if (expectedReturn) queryParams.append('expected_return_date', expectedReturn);
+    
+    const queryString = queryParams.toString();
+    const apiUrl = `/api/return_requests/${userId}/${encodeURIComponent(itemName.trim())}${queryString ? '?' + queryString : ''}`;
+    
+    // Fetch fresh return request data via API
+    console.log('Fetching return requests from:', apiUrl);
+    fetch(apiUrl)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('API response:', data);
+            if (data.success && data.return_requests && data.return_requests.length > 0) {
+                // Get the most recent return request
+                const returnRequest = data.return_requests[0];
+                console.log('Found fresh return request:', returnRequest);
+                
+                // Show confirmation modal with fresh return request data
+                openReturnConfirmationModal(returnRequest.id, returnRequest.user_name || userName, returnRequest.quantity, returnRequest.item_name, returnRequest.item_type);
+            } else {
+                console.log('No return request found, response:', data);
+                // Show "No return" modal
+                document.getElementById('noReturnModal').style.display = 'block';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching return request data:', error);
+            // Fallback to static data if API fails
+            const normalizedItemName = itemName.trim();
+            const normalizedItemType = itemType.trim();
+            
+            const returnRequest = returnRequestsList.find(req => {
+                const reqItemName = (req.item_name || '').trim();
+                const reqItemType = (req.item_type || '').trim();
+                return reqItemName === normalizedItemName && 
+                       reqItemType === normalizedItemType && 
+                       (req.status === 'Pending' || req.status === 'Pending Return');
+            });
+            
+            if (returnRequest) {
+                openReturnConfirmationModal(returnRequest.id, returnRequest.user_name || userName, returnRequest.quantity, returnRequest.item_name, returnRequest.item_type);
+            } else {
+                document.getElementById('noReturnModal').style.display = 'block';
+            }
+        })
+        .finally(() => {
+            // Restore button state
+            viewButton.innerHTML = originalText;
+            viewButton.disabled = false;
+        });
+}
+
+function closeNoReturnModal() {
+    document.getElementById('noReturnModal').style.display = 'none';
 }
 
 // Return Modal Functions
@@ -775,9 +1290,10 @@ function showUserSection() {
 function validateAndShowItemSection() {
     const dateOfRequest = document.getElementById('date_of_request').value.trim();
     const expectedReturn = document.getElementById('expected_return_date').value.trim();
+    const purpose = document.getElementById('purpose').value.trim();
     const warning = document.getElementById('request_info_warning');
     
-    if (!dateOfRequest || !expectedReturn) {
+    if (!dateOfRequest || !expectedReturn || !purpose) {
         warning.textContent = '*Please fill in all required fields';
         warning.style.display = 'block';
     } else {
@@ -1014,6 +1530,9 @@ document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeViewRequestModal();
         closeReturnConfirmationModal();
+        closeDeleteConfirmModal();
+        closeNoReturnModal();
+        closeAdminReturnModal();
     }
 });
 </script>
@@ -1083,8 +1602,8 @@ document.addEventListener('keydown', function(e) {
             </div>
             
             <div style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Recipient Department</label>
-                <input type="text" name="receiving_dept" id="receiving_dept" tabindex="3"
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Recipient Department <span style="color: #ef4444;">*</span></label>
+                <input type="text" name="receiving_dept" id="receiving_dept" tabindex="3" required
                     onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('email_address').focus();}"
                     style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem;"
                     placeholder="Enter recipient department...">
@@ -1140,8 +1659,8 @@ document.addEventListener('keydown', function(e) {
             </div>
             
             <div style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Purpose <span style="color: #94a3b8; font-size: 0.8rem;">(Optional)</span></label>
-                <input type="text" name="purpose" id="purpose" tabindex="3" list="purposeList"
+                <label style="display: block; margin-bottom: 5px; color: #b8c7e0; font-weight: 500;">Purpose <span style="color: #ef4444;">*</span></label>
+                <input type="text" name="purpose" id="purpose" tabindex="3" list="purposeList" required
                     style="width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: #1a2b4b; color: white; font-size: 0.9rem; box-sizing: border-box;"
                     placeholder="Enter purpose or reason for this request..."
                     onmousedown="handleItemTypeClick('purpose')"
@@ -1288,18 +1807,6 @@ document.addEventListener('keydown', function(e) {
     </div>
 </div>
 
-<!-- View Request Details Modal -->
-<div id="viewRequestModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; overflow-y: auto;">
-    <div style="background: #0d1b2a; margin: 50px auto; padding: 30px; border-radius: 12px; max-width: 900px; width: 90%; border: 1px solid rgba(255,255,255,0.1); position: relative;">
-        <button onclick="closeViewRequestModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
-        
-        <h3 style="color: white; margin: 0 0 25px 0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">Request Details</h3>
-        
-        <div id="viewModalContent" style="color: white;">
-            <!-- Content will be populated by JavaScript -->
-        </div>
-    </div>
-</div>
 
 <script>
 // Modal Control Functions
@@ -1389,17 +1896,7 @@ function updateStepIndicator(stepNumber) {
                 <td>{{ request.date_of_request }}</td>
                 <td>{{ request.expected_return_date or 'N/A' }}</td>
                 <td>
-                    {% if request.display_status == 'Late' %}
-                        <span style="color: #dc2626; font-weight: 500; display: flex; flex-direction: row; gap: 5px; align-items: center; white-space: nowrap;">⚠️&nbsp;{{ request.display_status }}</span>
-                    {% elif request.display_status == 'Pending' %}
-                        <span style="color: #f59e0b; font-weight: 500; display: flex; flex-direction: row; gap: 5px; align-items: center; white-space: nowrap;">⏳&nbsp;{{ request.display_status }}</span>
-                    {% elif request.display_status == 'Approved' %}
-                        <span style="color: #10b981; font-weight: 500; display: flex; flex-direction: row; gap: 5px; align-items: center; white-space: nowrap;">✅&nbsp;{{ request.display_status }}</span>
-                    {% elif request.display_status == 'Rejected' %}
-                        <span style="color: #ef4444; font-weight: 500; display: flex; flex-direction: row; gap: 5px; align-items: center; white-space: nowrap;">❌&nbsp;{{ request.display_status }}</span>
-                    {% else %}
-                        {{ request.display_status }}
-                    {% endif %}
+                    {{ request.display_status }}
                 </td>
                 <td>
                     <div style="display: flex; flex-direction: row; gap: 5px;">
@@ -2284,92 +2781,6 @@ function clearSignature() {
         hasSignature = false;
     }
 }
-
-function showRequestDetails(requestId) {
-    console.log('showRequestDetails called with ID:', requestId);
-    console.log('requestsData:', requestsData);
-    const request = requestsData[requestId];
-    console.log('Found request:', request);
-    if (!request) {
-        console.error('Request not found for ID:', requestId);
-        return;
-    }
-    
-    let statusHtml = request.status;
-    if (request.status === 'Late') {
-        statusHtml = '<span style="color: #dc2626; font-weight: 500;">⚠️ Late</span>';
-    } else if (request.status === 'Pending') {
-        statusHtml = '<span style="color: #f59e0b; font-weight: 500;">⏳ Pending</span>';
-    } else if (request.status === 'Approved') {
-        statusHtml = '<span style="color: #10b981; font-weight: 500;">✅ Approved</span>';
-    } else if (request.status === 'Rejected') {
-        statusHtml = '<span style="color: #ef4444; font-weight: 500;">❌ Rejected</span>';
-    }
-    
-    const content = `
-        <table style="width: 100%; border-collapse: collapse;">
-            <thead>
-                <tr style="background: rgba(74, 144, 226, 0.2);">
-                    <th style="padding: 12px; text-align: left; border: 1px solid rgba(255,255,255,0.1); color: #60a5fa;">Field</th>
-                    <th style="padding: 12px; text-align: left; border: 1px solid rgba(255,255,255,0.1); color: #60a5fa;">Value</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>ID</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.id}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>User ID</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.user_id}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>User Name</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.user_name}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Email Address</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.email_address}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Source Dept</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.originating_dept}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Recipient Dept</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.receiving_dept}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Item Name</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.item_name}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Item Type</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.item_type}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Quantity</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1); font-weight: bold;">${request.quantity}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Request Type</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.request_type}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Date of Request</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.date_of_request}</td></tr>
-                <tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Expected Return</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.expected_return_date}</td></tr>
-                <tr><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Status</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${statusHtml}</td></tr>
-                ${request.notes ? `<tr style="background: rgba(255,255,255,0.03);"><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);"><strong>Notes</strong></td><td style="padding: 10px; border: 1px solid rgba(255,255,255,0.1);">${request.notes}</td></tr>` : ''}
-            </tbody>
-        </table>
-    `;
-    
-    console.log('Setting modal content...');
-    document.getElementById('viewModalContent').innerHTML = content;
-    console.log('Showing modal...');
-    const modal = document.getElementById('viewRequestModal');
-    console.log('Modal element:', modal);
-    if (modal) {
-        modal.style.display = 'block';
-        console.log('Modal displayed!');
-    } else {
-        console.error('Modal element not found!');
-    }
-}
-
-function closeViewRequestModal() {
-    document.getElementById('viewRequestModal').style.display = 'none';
-}
-
-// Close view modal when clicking outside
-document.addEventListener('click', function(e) {
-    const viewModal = document.getElementById('viewRequestModal');
-    if (e.target === viewModal) {
-        closeViewRequestModal();
-    }
-    const requestModal = document.getElementById('requestModal');
-    if (e.target === requestModal) {
-        closeRequestModal();
-    }
-});
-
-// Close modals on Escape key
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        closeRequestModal();
-        closeViewRequestModal();
-        closeReturnModal();
-    }
-});
 </script>
 
 <!-- Return Modal -->
@@ -2480,5 +2891,40 @@ document.addEventListener('keydown', function(e) {
         </div>
     </div>
 </div>
+
+<script>
+// Add event listeners for admin return buttons
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle admin return buttons
+    document.querySelectorAll('.admin-return-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const requestId = this.dataset.requestId;
+            const userName = this.dataset.userName;
+            const quantity = this.dataset.quantity;
+            const itemName = this.dataset.itemName;
+            const itemType = this.dataset.itemType;
+            
+            openAdminReturnModal(requestId, userName, quantity, itemName, itemType);
+        });
+    });
+    
+    // Handle view return buttons
+    document.querySelectorAll('.view-return-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const requestId = this.dataset.requestId;
+            const userName = this.dataset.userName;
+            const quantity = this.dataset.quantity;
+            const itemName = this.dataset.itemName;
+            const itemType = this.dataset.itemType;
+            const originatingDept = this.dataset.originatingDept;
+            const receivingDept = this.dataset.receivingDept;
+            const dateOfRequest = this.dataset.dateOfRequest;
+            const expectedReturn = this.dataset.expectedReturn;
+            
+            checkAndOpenReturnModal(requestId, userName, quantity, itemName, itemType, originatingDept, receivingDept, dateOfRequest, expectedReturn, this);
+        });
+    });
+});
+</script>
 
 {% endblock %}
